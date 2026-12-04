@@ -30,6 +30,8 @@ h1{font-size:clamp(32px,5vw,48px);margin-bottom:8px}
 .ctl label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
 .ctl input{height:44px;border:1px solid var(--rule);border-radius:8px;background:var(--field);padding:0 10px;font-size:16px;width:100%}
 .status{font-size:13px;color:var(--mut);margin:6px 0 0}
+.rline{grid-column:1/-1;margin:0;font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.rline button{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--teal);background:none;color:var(--teal);font-weight:600;font-size:13px}
 @media(max-width:860px){.top{grid-template-columns:1fr}}
 @media(max-width:600px){.ctl{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
@@ -40,6 +42,7 @@ h1{font-size:clamp(32px,5vw,48px);margin-bottom:8px}
     <label>GH¢ per $1<input id="rate" inputmode="decimal"></label>
     <label>Card FX fee %<input id="fee" inputmode="decimal" placeholder="0"></label>
     <label>Income (GH¢)<input id="income" inputmode="decimal" placeholder="Optional"></label>
+    <p class="rline" id="rline"></p>
   </div>
 </header>
 
@@ -174,7 +177,7 @@ const mk=(name,cat,cur,budget,custom=false)=>({id:uid(),name,cat,cur,budget,actu
 const seed=()=>[mk('Magnific AI','subs','USD',24),mk('Envato Elements','subs','USD',16.5),mk('Adobe Creative Cloud','subs','USD',69.99),mk('ElevenLabs','subs','USD',22),mk('Suno','subs','USD',10),
  mk('Internet','fixed','GHS',650),mk('Electricity','fixed','GHS',500),mk('Rent','other','GHS',3000),mk('Food','other','GHS',2500),mk('Miscellaneous','other','GHS',800)];
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-const fresh=()=>({v:1,month:ym(new Date()),rate:11.6,fee:0,income:0,items:seed(),history:[]});
+const fresh=()=>({v:1,month:ym(new Date()),rate:11.6,rateMode:'auto',live:null,fee:0,income:0,items:seed(),history:[]});
 const TG=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)?Telegram.WebApp:null;
 const CS=TG&&TG.isVersionAtLeast&&TG.isVersionAtLeast('6.9')?TG.CloudStorage:null;
 const OWNER=null; // optional: put your numeric Telegram ID here to lock the app to your account
@@ -283,7 +286,25 @@ L.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.f==='cur'){const r=i.cur==='USD'?1/S.rate:S.rate,k=x=>x==null?null:+(x*(r||1)).toFixed(2);i.cur=i.cur==='USD'?'GHS':'USD';i.budget=k(i.budget)??0;i.actual=k(i.actual);i.owed=k(i.owed);renderLedger();summary();save()}});
 
 $('month').onchange=e=>{if(e.target.value){S.month=e.target.value;summary();save()}};
-$('rate').oninput=e=>{const n=num(e.target.value);if(n>0){S.rate=n;refreshAll();save()}};
+$('rate').oninput=e=>{const n=num(e.target.value);if(n>0){S.rate=n;S.rateMode='manual';rateLine();refreshAll();save()}};
+// Live USD→GHS rate: two free sources, the second is a backup. Typing a rate switches to manual.
+const SRC=[['https://open.er-api.com/v6/latest/USD',d=>d.rates&&d.rates.GHS,'ExchangeRate-API'],
+ ['https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json',d=>d.usd&&d.usd.ghs,'Currency API (jsDelivr)']];
+let liveFail=false,fetching=null;
+function fetchRate(){return fetching||(fetching=(async()=>{for(const[u,pick,name]of SRC){try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),7000);
+ const r=await fetch(u,{cache:'no-store',signal:ctl.signal});clearTimeout(tm);if(!r.ok)continue;const v=Number(pick(await r.json()));
+ if(v>1&&v<1000)return{rate:+v.toFixed(4),src:name,at:Date.now()}}catch(e){}}return null})().finally(()=>{fetching=null}))}
+function rateLine(){const L=S.live,el=$('rline');el.textContent='';const t=document.createElement('span');
+ const when=L?new Date(L.at).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+ if(S.rateMode==='manual'){t.textContent='Your own rate.'+(L?` Live rate is GH¢ ${L.rate.toFixed(2)} (${L.src}, ${when}).`:'');el.append(t);
+  const b=document.createElement('button');b.textContent='Use live rate';b.onclick=()=>{S.rateMode='auto';applyLive(true)};el.append(b)}
+ else{t.textContent=L?`Live rate from ${L.src}, ${when}.`:(liveFail?'Could not get the live rate; using the last rate.':'Getting today’s rate…');el.append(t);
+  const b=document.createElement('button');b.textContent='Refresh';b.onclick=()=>applyLive(true);el.append(b)}
+ if(liveFail&&S.rateMode==='manual'){const w=document.createElement('span');w.textContent='(live rate unavailable right now)';el.append(w)}}
+function applyLive(manualTap){rateLine();fetchRate().then(l=>{liveFail=!l;
+ if(l){S.live=l;if(S.rateMode!=='manual'){S.rate=+l.rate.toFixed(2);$('rate').value=S.rate;refreshAll()}save()}
+ else if(manualTap)toast('Could not reach the rate service. Check your connection.');
+ rateLine()})}
 $('fee').oninput=e=>{S.fee=num(e.target.value)||0;refreshAll();save()};
 $('income').oninput=e=>{S.income=num(e.target.value)||0;summary();save()};
 $('hist').onclick=e=>{const b=e.target.closest('[data-hdel]');if(!b)return;snap();S.history.splice(+b.dataset.hdel,1);renderHist();save();toast('Month removed from history',true)};
@@ -339,12 +360,12 @@ if(!blocked){renderAll();
  if(CS){document.body.classList.add('loading');$('status').textContent='Loading from your Telegram account…';
   let done=false,t;
   const finish=(r,failed)=>{if(done)return;done=true;clearTimeout(t);document.body.classList.remove('loading');
-   if(failed){$('status').textContent='Could not reach Telegram storage; changes save on this device only';return}
+   if(failed){$('status').textContent='Could not reach Telegram storage; changes save on this device only';applyLive();return}
    ready=true;if(valid(r)){S={...fresh(),...r};renderAll();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}$('status').textContent='Synced to your Telegram account'}
-   else save()};
+   else save();applyLive()};
   t=setTimeout(()=>finish(null,true),8000);
   cloudLoad().then(r=>finish(r)).catch(()=>finish(null,true))}
- else $('status').textContent=TG?'This Telegram version cannot sync; saving on this device':'Saved on this device'}
+ else{$('status').textContent=TG?'This Telegram version cannot sync; saving on this device':'Saved on this device';applyLive()}}
 }
 </script>
 </body></html>
