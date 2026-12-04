@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cedi Budget Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Libre+Caslon+Text:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+/* VOICE: calm money tool, clear verdict first. IDEA: a central-bank style monthly ledger.
+   PICTURE: the working ledger and its five summary figures. COLOUR and TYPE: white, ink, one deep teal, red for over; Caslon titles, Inter figures.
+   LAYOUT: controls, figures, category bars, then the ledger by category, tools and history last. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e6eded);--mut:light-dark(#5b626d,#93a4a6);--rule:light-dark(#dde2e5,#23343a);--panel:light-dark(#f3f6f6,#132024);--field:light-dark(#fff,#0f1a1d);--teal:light-dark(#0b5d63,#5fc2c4);--on:light-dark(#fff,#04211f);--over:light-dark(#b3261e,#ff8f84)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1,h2{font-family:'Libre Caslon Text',Georgia,serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0}
+input,button{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.btn{height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);font-weight:600;font-size:15px;white-space:nowrap}
+.btn:hover{border-color:var(--teal)}.btn.pri{background:var(--teal);color:var(--on);border-color:var(--teal)}
+.mut{color:var(--mut)}.under{color:var(--teal)}.over{color:var(--over)}
+body.loading main,body.loading .top .ctl,body.loading .tools{opacity:.45;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:20px 32px;align-items:end;padding-bottom:22px;border-bottom:1px solid var(--rule)}
+h1{font-size:clamp(32px,5vw,48px);margin-bottom:8px}
+.ctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ctl label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.ctl input{height:44px;border:1px solid var(--rule);border-radius:8px;background:var(--field);padding:0 10px;font-size:16px;width:100%}
+.status{font-size:13px;color:var(--mut);margin:6px 0 0}
+@media(max-width:860px){.top{grid-template-columns:1fr}}
+@media(max-width:600px){.ctl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<header class="band top">
+  <div><h1 id="title">Monthly ledger</h1><p class="mut" style="margin:0">Budgeted against actual, everything in Ghana cedis.</p><p class="status" id="status">Loading…</p></div>
+  <div class="ctl">
+    <label>Month<input type="month" id="month"></label>
+    <label>GH¢ per $1<input id="rate" inputmode="decimal"></label>
+    <label>Card FX fee %<input id="fee" inputmode="decimal" placeholder="0"></label>
+    <label>Income (GH¢)<input id="income" inputmode="decimal" placeholder="Optional"></label>
+  </div>
+</header>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.kpi{background:var(--bg);padding:16px 18px}
+.kpi.lead{background:var(--teal);color:var(--on)}.kpi.lead.bad{background:var(--over)}
+.kpi h3{margin:0;font-size:13px;font-weight:500;opacity:.8}
+.kv{font-size:clamp(22px,2.6vw,30px);font-weight:700;line-height:1.2;white-space:nowrap;margin:4px 0 2px;overflow:hidden;text-overflow:ellipsis}
+.ks{font-size:13px;opacity:.8}
+@media(max-width:1000px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.lead{grid-column:1/-1}}
+.bars{margin-top:26px}.bars h2{font-size:22px;margin-bottom:8px}
+.bar{display:grid;grid-template-columns:190px minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}
+.track{height:12px;border-radius:6px;background:var(--panel);position:relative;overflow:hidden}
+.track b,.track i{position:absolute;inset:0 auto 0 0;border-radius:6px;transition:width .45s ease}
+.track b{background:var(--rule)}.track i{background:var(--teal)}.track i.over{background:var(--over)}
+.bar .num{font-size:14px;white-space:nowrap;text-align:right}
+@media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr) auto}.track{grid-column:1/-1;grid-row:2}}
+</style>
+<section class="band" style="padding-top:22px">
+  <div class="kpis">
+    <div class="kpi"><h3>Total budgeted</h3><div class="kv" id="kBud"></div><div class="ks" id="kBudS"></div></div>
+    <div class="kpi"><h3>Actual spend</h3><div class="kv" id="kAct"></div><div class="ks" id="kActS"></div></div>
+    <div class="kpi lead" id="kVarC"><h3>Net variance</h3><div class="kv" id="kVar"></div><div class="ks" id="kVarS"></div></div>
+    <div class="kpi"><h3>Repayments received</h3><div class="kv" id="kIn"></div><div class="ks" id="kInS"></div></div>
+    <div class="kpi"><h3>Cash left</h3><div class="kv" id="kLeft"></div><div class="ks" id="kLeftS"></div></div>
+  </div>
+  <div class="bars"><h2>By category</h2><div id="bars"></div></div>
+</section>
+
+<style>
+.cat{margin-top:34px}
+.ch{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;justify-content:space-between;padding-bottom:10px;border-bottom:2px solid var(--ink)}
+.ch h2{font-size:24px}.ch p{margin:2px 0 0;font-size:14px;color:var(--mut)}
+.sub{font-size:14px;white-space:nowrap}
+.row{display:grid;grid-template-columns:44px minmax(0,1.6fr) repeat(2,minmax(0,1fr)) 130px 40px;gap:8px 14px;align-items:end;padding:12px 0;border-bottom:1px solid var(--rule)}
+.owe .row{grid-template-columns:44px minmax(0,1.4fr) repeat(3,minmax(0,1fr)) 130px 40px}
+.chk{position:relative;width:44px;height:44px;display:grid;place-items:center}
+.chk input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.box{width:24px;height:24px;border:2px solid var(--mut);border-radius:6px;display:grid;place-items:center;pointer-events:none}
+.chk input:checked+.box{background:var(--teal);border-color:var(--teal)}
+.chk input:checked+.box::after{content:"";width:6px;height:11px;border:solid var(--on);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.chk input:focus-visible+.box{outline:2px solid var(--teal);outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.name{width:100%;height:44px;border:1px solid transparent;border-radius:8px;background:none;padding:0 8px;font-weight:600;font-size:16px}
+.name:hover,.name:focus{border-color:var(--rule);background:var(--field)}
+.meta{font-size:13px;color:var(--mut);padding:0 8px;min-height:1em}
+.fld{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.in{display:flex;align-items:center;height:44px;border:1px solid var(--rule);border-radius:8px;background:var(--field);color:var(--ink)}
+.in:focus-within{border-color:var(--teal)}
+.in i{font-style:normal;color:var(--mut);padding-left:10px;font-size:14px;white-space:nowrap}
+.in input{border:0;background:none;height:100%;width:100%;text-align:right;padding:0 10px;font-size:16px;outline:0}
+.cur{height:30px;margin-left:6px;padding:0 8px;border-radius:6px;border:1px solid var(--rule);background:var(--panel);font-size:13px;font-weight:600;white-space:nowrap}
+.var{text-align:right;font-weight:600;font-size:14px;white-space:nowrap;align-self:center;padding-top:18px}
+.del{width:40px;height:44px;border:0;background:none;color:var(--mut);font-size:24px;border-radius:8px}.del:hover{color:var(--over);background:var(--panel)}
+.done .name{color:var(--teal)}
+.empty{color:var(--mut);margin:14px 0;font-size:15px}
+.addrow{margin-top:12px}
+.note{font-size:13px;color:var(--mut);margin:10px 0 0}
+@media(max-width:760px){
+ .row,.owe .row{grid-template-columns:44px repeat(2,minmax(0,1fr)) 40px;gap:8px 10px}
+ .row .nm{grid-column:2/4;grid-row:1}.row .chk{grid-column:1;grid-row:1}.row .del{grid-column:4;grid-row:1}
+ .row .fb{grid-column:2;grid-row:2}.row .fa{grid-column:3;grid-row:2}.row .fo{grid-column:2/4;grid-row:3}
+ .row .var{grid-column:2/4;text-align:start;padding:0 0 0 2px}
+}
+</style>
+<main class="band" style="padding-top:0">
+  <p class="note">Starting amounts are samples. Replace them with your real bills; everything saves as you type.</p>
+  <div id="ledger"></div>
+</main>
+
+<style>
+.tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;border-top:2px solid var(--ink);margin-top:20px}
+.tools h2{font-size:22px;margin-bottom:10px}.tools p{margin:0 0 12px;color:var(--mut);font-size:15px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mut)}
+@media(max-width:760px){.tools{grid-template-columns:1fr}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<section class="band tools">
+  <div>
+    <h2>Month tools</h2>
+    <p>Start a new month to archive this one, clear actual spend and roll debt balances forward. Budgets stay.</p>
+    <div class="btns">
+      <button class="btn pri" id="bNew">Start new month</button>
+      <button class="btn" id="bCsv">Export CSV</button>
+      <button class="btn" id="bCopy">Copy CSV</button>
+    </div>
+    <p style="margin-top:18px">Inside Telegram your figures sync to your Telegram account on every device. Backups move data in or out.</p>
+    <div class="btns">
+      <button class="btn" id="bBak">Download backup</button>
+      <button class="btn" id="bImp">Restore backup</button>
+      <button class="btn" id="bDef">Restore default items</button>
+      <input type="file" id="file" accept=".json,application/json" hidden>
+    </div>
+    <p class="note" id="tgid"></p>
+  </div>
+  <div>
+    <h2>Past months</h2>
+    <div class="scroll" id="hist"></div>
+  </div>
+</section>
+
+<style>
+.modal{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;place-items:center;padding:16px;z-index:20}
+.modal.open{display:grid}
+.dlg{background:var(--bg);border-radius:12px;width:100%;max-width:500px;padding:22px;max-height:90vh;overflow:auto}
+.dlg h2{font-size:24px;margin-bottom:10px}.dlg p{margin:0 0 12px;color:var(--mut)}
+.dlg label.opt{display:flex;gap:10px;align-items:center;min-height:44px}
+.dlg label.opt input{width:20px;height:20px;accent-color:var(--teal)}
+.dlg textarea{width:100%;height:200px;font:13px/1.4 ui-monospace,monospace;border:1px solid var(--rule);border-radius:8px;padding:8px;background:var(--field);color:var(--ink)}
+.dlg .btns{justify-content:flex-end;margin-top:14px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,140%);background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;transition:transform .25s;z-index:30;max-width:calc(100vw - 32px)}
+.toast.show{transform:translate(-50%,0)}.toast button{height:40px;border:0;border-radius:8px;padding:0 14px;background:var(--teal);color:var(--on);font-weight:600}
+</style>
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="dlg" id="dlg"></div></div>
+<div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tUndo">Undo</button></div>
+
+<script>
+{
+const KEY='cedi-ledger-v1', $=s=>document.getElementById(s);
+const CATS=[
+ {k:'subs',t:'Subscriptions',d:'Billed in US dollars, converted at your rate.',cur:'USD',flow:'out'},
+ {k:'fixed',t:'Fixed expenses',d:'Utilities billed in cedis.',cur:'GHS',flow:'out'},
+ {k:'other',t:'Other allocations',d:'Living costs.',cur:'GHS',flow:'out'},
+ {k:'debt',t:'Debts paid off',d:'Repayments you make. Add the balance owed to see what is left.',cur:'GHS',flow:'out',owed:1},
+ {k:'recv',t:'Loan repayments received',d:'Money paid back to you. Counts as money in, not spending.',cur:'GHS',flow:'in',owed:1}];
+const CAT=Object.fromEntries(CATS.map(c=>[c.k,c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const mk=(name,cat,cur,budget,custom=false)=>({id:uid(),name,cat,cur,budget,actual:null,used:false,custom,owed:null});
+const seed=()=>[mk('Magnific AI','subs','USD',24),mk('Envato Elements','subs','USD',16.5),mk('Adobe Creative Cloud','subs','USD',69.99),mk('ElevenLabs','subs','USD',22),mk('Suno','subs','USD',10),
+ mk('Internet','fixed','GHS',650),mk('Electricity','fixed','GHS',500),mk('Rent','other','GHS',3000),mk('Food','other','GHS',2500),mk('Miscellaneous','other','GHS',800)];
+const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+const fresh=()=>({v:1,month:ym(new Date()),rate:11.6,fee:0,income:0,items:seed(),history:[]});
+const TG=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)?Telegram.WebApp:null;
+const CS=TG&&TG.isVersionAtLeast&&TG.isVersionAtLeast('6.9')?TG.CloudStorage:null;
+const OWNER=null; // optional: put your numeric Telegram ID here to lock the app to your account
+const valid=r=>!!r&&Array.isArray(r.items)&&r.items.every(i=>i&&CAT[i.cat]);
+let S=fresh(),ready=!CS,lastN=0;
+try{const r=JSON.parse(localStorage.getItem(KEY));if(valid(r))S={...fresh(),...r}}catch(e){}
+const cs=(fn,...a)=>new Promise((res,rej)=>{try{CS[fn](...a,(err,val)=>err?rej(err):res(val))}catch(e){rej(e)}});
+const CH=3800; // Telegram keeps at most 4096 characters per key, so the ledger is split into parts
+async function cloudLoad(){const n=parseInt(await cs('getItem','ln'),10)||0;lastN=n;if(!n)return null;
+ const keys=[...Array(n)].map((_,i)=>'l'+i),got=await cs('getItems',keys);return JSON.parse(keys.map(k=>got[k]||'').join(''))}
+async function cloudSave(str){const parts=[];for(let i=0;i<str.length;i+=CH)parts.push(str.slice(i,i+CH));
+ for(let i=0;i<parts.length;i++)await cs('setItem','l'+i,parts[i]);
+ await cs('setItem','ln',String(parts.length));
+ if(lastN>parts.length){const old=[];for(let i=parts.length;i<lastN;i++)old.push('l'+i);await cs('removeItems',old).catch(()=>{})}
+ lastN=parts.length}
+const hhmm=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=s=>{s=String(s??'').replace(/[^0-9.\-]/g,'');if(!s||s==='-'||s==='.')return null;const n=parseFloat(s);return isFinite(n)?n:null};
+const f2=n=>Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const gh=n=>(n<0?'−':'')+'GH¢ '+f2(n), usd=n=>(n<0?'−':'')+'$'+f2(n);
+const v=n=>n==null?'':String(n);
+const toG=(a,cur)=>a==null?0:cur==='USD'?a*S.rate*(1+(S.fee||0)/100):a;
+const find=id=>S.items.find(i=>i.id===id);
+const mLabel=m=>{const[y,mo]=m.split('-').map(Number);return y&&mo?new Date(y,mo-1,1).toLocaleString('en-US',{month:'long',year:'numeric'}):m};
+
+let tSave,chain=Promise.resolve();
+function save(){clearTimeout(tSave);tSave=setTimeout(()=>{const str=JSON.stringify(S);let local=true;try{localStorage.setItem(KEY,str)}catch(e){local=false}
+ if(!CS||!ready){$('status').textContent=local?'Saved on this device · '+hhmm():'Could not save here; download a backup to keep your data';return}
+ $('status').textContent='Saving to Telegram…';
+ chain=chain.then(()=>cloudSave(str)).then(()=>{$('status').textContent='Synced to your Telegram account · '+hhmm()},()=>{$('status').textContent='Telegram sync failed; saved on this device only'})},600)}
+let undoSnap=null;const snap=()=>{undoSnap=JSON.stringify(S)};
+let tT;function toast(msg,undo){$('tMsg').textContent=msg;$('tUndo').hidden=!undo;$('toast').classList.add('show');clearTimeout(tT);tT=setTimeout(()=>$('toast').classList.remove('show'),6000)}
+$('tUndo').onclick=()=>{if(!undoSnap)return;S=JSON.parse(undoSnap);undoSnap=null;renderAll();save();$('toast').classList.remove('show')};
+
+function totals(){const t={ob:0,oa:0,ib:0,ia:0,n:0,paid:0,usdB:0,cat:{}};
+ for(const c of CATS)t.cat[c.k]={b:0,a:0,n:0,paid:0};
+ for(const i of S.items){const c=CAT[i.cat];if(!c)continue;const b=toG(i.budget,i.cur),a=toG(i.actual,i.cur),x=t.cat[i.cat];
+  x.b+=b;x.a+=a;x.n++;if(i.used)x.paid++;
+  if(c.flow==='out'){t.ob+=b;t.oa+=a;t.n++;if(i.used)t.paid++;if(i.cur==='USD')t.usdB+=i.budget||0}else{t.ib+=b;t.ia+=a}}
+ return t}
+
+function rowHTML(i,c){const sym=i.cur==='USD'?'$':'GH¢';
+ const pre=i.custom?`<button type="button" class="cur" data-f="cur" aria-label="Switch currency">${sym}</button>`:`<i>${sym}</i>`;
+ return `<div class="row${i.used?' done':''}" data-id="${esc(i.id)}">
+ <label class="chk"><input type="checkbox" data-f="used"${i.used?' checked':''}><span class="box"></span><span class="sr">Used: fill actual with budget</span></label>
+ <div class="nm"><input class="name" data-f="name" value="${esc(i.name)}" aria-label="Item name"><div class="meta"></div></div>
+ <label class="fld fb"><span>Budget</span><span class="in">${pre}<input data-f="budget" inputmode="decimal" value="${esc(v(i.budget))}"></span></label>
+ <label class="fld fa"><span>${c.flow==='in'?'Received':'Actual spend'}</span><span class="in"><i>${sym}</i><input data-f="actual" inputmode="decimal" placeholder="—" value="${esc(v(i.actual))}"></span></label>
+ ${c.owed?`<label class="fld fo"><span>${c.flow==='in'?'They still owe':'Balance owed'}</span><span class="in"><i>${sym}</i><input data-f="owed" inputmode="decimal" placeholder="Optional" value="${esc(v(i.owed))}"></span></label>`:''}
+ <div class="var"></div>
+ ${i.custom?'<button type="button" class="del" data-f="del" aria-label="Remove item">×</button>':'<span></span>'}</div>`}
+
+function refreshRow(row,i){const c=CAT[i.cat],m=row.querySelector('.meta'),vr=row.querySelector('.var');row.classList.toggle('done',i.used);
+ const parts=[];if(i.cur==='USD'){parts.push('≈ '+gh(toG(i.budget,'USD'))+' budgeted');if(i.actual!=null)parts.push(gh(toG(i.actual,'USD'))+' actual')}
+ if(c.owed&&i.owed!=null){const left=Math.max(0,i.owed-(i.actual||0));parts.push(left===0?'Cleared after this month':(i.cur==='USD'?usd(left):gh(left))+' left after this month')}
+ m.textContent=parts.join(' · ');
+ if(i.actual==null){vr.textContent=c.flow==='in'?'Not yet received':'Not yet spent';vr.className='var mut';return}
+ const d=toG(i.budget,i.cur)-toG(i.actual,i.cur);
+ if(c.flow==='out'){vr.textContent=Math.abs(d)<.005?'On budget':gh(Math.abs(d))+(d>0?' under':' over');vr.className='var '+(d<-.004?'over':'under')}
+ else{vr.textContent=Math.abs(d)<.005?'In full':gh(Math.abs(d))+(d>0?' short':' extra');vr.className='var '+(d>.004?'over':'under')}}
+
+function renderLedger(){$('ledger').innerHTML=CATS.map(c=>{const its=S.items.filter(i=>i.cat===c.k);
+ return `<section class="cat${c.owed?' owe':''}" data-cat="${c.k}"><div class="ch"><div><h2>${c.t}</h2><p>${c.d}</p></div><div class="sub" data-sub="${c.k}"></div></div>
+ ${its.length?its.map(i=>rowHTML(i,c)).join(''):`<p class="empty">Nothing here yet.</p>`}
+ <button class="btn addrow" data-add="${c.k}">+ Add ${c.flow==='in'?'repayment':c.k==='debt'?'debt payment':'item'}</button></section>`}).join('');
+ document.querySelectorAll('.row').forEach(r=>refreshRow(r,find(r.dataset.id)))}
+
+function summary(){const t=totals(),dv=t.ob-t.oa;
+ $('kBud').textContent=gh(t.ob);$('kBudS').textContent=`${t.n} items · ${usd(t.usdB)} in subscriptions`;
+ $('kAct').textContent=gh(t.oa);$('kActS').textContent=`${t.paid} of ${t.n} marked used`;
+ $('kVar').textContent=gh(dv);$('kVarS').textContent=(dv>=0?'Under budget':'Over budget')+(t.ob?` · ${Math.abs(dv/t.ob*100).toFixed(1)}%`:'');
+ $('kVarC').classList.toggle('bad',dv<-.004);
+ $('kIn').textContent=gh(t.ia);$('kInS').textContent=`of ${gh(t.ib)} expected`;
+ const inc=S.income||0;$('kLeft').textContent=inc?gh(inc+t.ia-t.oa):'—';$('kLeftS').textContent=inc?`Income + received − spent`:'Add your income above';
+ $('kLeft').className='kv'+(inc&&inc+t.ia-t.oa<0?' over':'');
+ const max=Math.max(1,...CATS.map(c=>Math.max(t.cat[c.k].b,t.cat[c.k].a)));
+ $('bars').innerHTML=CATS.map(c=>{const x=t.cat[c.k],o=c.flow==='out'&&x.a>x.b+.004;
+  return `<div class="bar"><span>${c.t}</span><div class="track"><b style="width:${x.b/max*100}%"></b><i class="${o?'over':''}" style="width:${x.a/max*100}%"></i></div><span class="num">${gh(x.a)} <span class="mut">of ${gh(x.b)}</span></span></div>`}).join('');
+ document.querySelectorAll('[data-sub]').forEach(el=>{const x=t.cat[el.dataset.sub];el.textContent=`${gh(x.a)} of ${gh(x.b)}`});
+ $('title').textContent=mLabel(S.month)}
+
+function renderHist(){const h=S.history||[];
+ $('hist').innerHTML=h.length?`<table class="stack"><thead><tr><th>Month</th><th>Budgeted</th><th>Spent</th><th>Variance</th><th>Received</th><th>Rate</th><th></th></tr></thead><tbody>${h.map((r,ix)=>{const d=r.bud-r.act;
+  return `<tr><td>${esc(mLabel(r.month))}</td><td>${gh(r.bud)}</td><td>${gh(r.act)}</td><td class="${d<0?'over':'under'}">${gh(d)}</td><td>${gh(r.recv)}</td><td>${esc(Number(r.rate).toFixed(2))}</td><td><button class="del" data-hdel="${ix}" aria-label="Remove month">×</button></td></tr>`}).join('')}</tbody></table>`
+  :'<p>Months you close appear here with their totals.</p>'}
+
+function renderAll(){$('month').value=S.month;$('rate').value=S.rate;$('fee').value=S.fee||'';$('income').value=S.income||'';renderLedger();summary();renderHist()}
+const refreshAll=()=>{document.querySelectorAll('.row').forEach(r=>refreshRow(r,find(r.dataset.id)));summary()};
+
+const L=$('ledger');
+L.addEventListener('input',e=>{const el=e.target,f=el.dataset.f,row=el.closest('.row');if(!row||!f||f==='used')return;const i=find(row.dataset.id);
+ if(f==='name')i.name=el.value;
+ else if(f==='budget'){const old=i.budget;i.budget=num(el.value)??0;if(i.used&&i.actual===old){i.actual=i.budget;row.querySelector('[data-f=actual]').value=v(i.actual)}}
+ else if(f==='actual'){i.actual=num(el.value);i.used=i.actual!=null;row.querySelector('[data-f=used]').checked=i.used}
+ else if(f==='owed')i.owed=num(el.value);
+ refreshRow(row,i);summary();save()});
+L.addEventListener('change',e=>{const el=e.target;if(el.dataset.f!=='used')return;const row=el.closest('.row'),i=find(row.dataset.id);
+ try{TG&&TG.HapticFeedback.selectionChanged()}catch(er){}
+ i.used=el.checked;i.actual=el.checked?i.budget:null;row.querySelector('[data-f=actual]').value=v(i.actual);refreshRow(row,i);summary();save()});
+L.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.add){const c=CAT[b.dataset.add],it=mk(c.flow==='in'?'Repayment from…':c.k==='debt'?'Debt payment':'New item',c.k,c.cur,0,true);S.items.push(it);renderLedger();summary();save();
+  const n=document.querySelector(`.row[data-id="${it.id}"] .name`);n.focus();n.select();return}
+ const row=b.closest('.row');if(!row)return;const i=find(row.dataset.id);
+ if(b.dataset.f==='del'){snap();S.items=S.items.filter(x=>x!==i);renderLedger();summary();save();toast(`Removed ${i.name}`,true)}
+ if(b.dataset.f==='cur'){const r=i.cur==='USD'?1/S.rate:S.rate,k=x=>x==null?null:+(x*(r||1)).toFixed(2);i.cur=i.cur==='USD'?'GHS':'USD';i.budget=k(i.budget)??0;i.actual=k(i.actual);i.owed=k(i.owed);renderLedger();summary();save()}});
+
+$('month').onchange=e=>{if(e.target.value){S.month=e.target.value;summary();save()}};
+$('rate').oninput=e=>{const n=num(e.target.value);if(n>0){S.rate=n;refreshAll();save()}};
+$('fee').oninput=e=>{S.fee=num(e.target.value)||0;refreshAll();save()};
+$('income').oninput=e=>{S.income=num(e.target.value)||0;summary();save()};
+$('hist').onclick=e=>{const b=e.target.closest('[data-hdel]');if(!b)return;snap();S.history.splice(+b.dataset.hdel,1);renderHist();save();toast('Month removed from history',true)};
+
+const M=$('modal');let mbH=()=>{};
+const close=()=>{M.classList.remove('open');if(TG){try{TG.MainButton.offClick(mbH);TG.MainButton.hide();TG.BackButton.offClick(close);TG.BackButton.hide()}catch(e){}}};
+M.addEventListener('click',e=>{if(e.target===M||e.target.dataset.x!=null)close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+function dialog(html,ok,label){$('dlg').innerHTML=html;M.classList.add('open');const b=$('dlg').querySelector('[data-ok]');if(b)b.onclick=()=>{ok&&ok();close()};($('dlg').querySelector('[data-ok],[data-x]')).focus();
+ if(TG){try{TG.BackButton.onClick(close);TG.BackButton.show();if(ok){mbH=()=>{ok();close()};TG.MainButton.setText(label||'Confirm');TG.MainButton.onClick(mbH);TG.MainButton.show()}}catch(e){}}}
+const nextM=m=>{const[y,mo]=m.split('-').map(Number);return ym(new Date(y,mo,1))};
+
+$('bNew').onclick=()=>dialog(`<h2>Start ${esc(mLabel(nextM(S.month)))}?</h2><p>Actual spend and Used ticks clear for every item. Budgets and items stay.</p>
+ <label class="opt"><input type="checkbox" id="oA" checked> Archive ${esc(mLabel(S.month))} to past months</label>
+ <label class="opt"><input type="checkbox" id="oR" checked> Reduce balances owed by what was paid or received</label>
+ <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Start new month</button></div>`,()=>{
+ const arch=$('oA').checked,roll=$('oR').checked;snap();const t=totals();
+ if(arch)S.history.unshift({month:S.month,bud:+t.ob.toFixed(2),act:+t.oa.toFixed(2),recv:+t.ia.toFixed(2),rate:S.rate});
+ for(const i of S.items){if(roll&&i.owed!=null&&i.actual!=null)i.owed=Math.max(0,+(i.owed-i.actual).toFixed(2));i.actual=null;i.used=false}
+ S.month=nextM(S.month);renderAll();save();toast(`${mLabel(S.month)} started`,true)},'Start new month');
+
+$('bDef').onclick=()=>dialog(`<h2>Restore default items?</h2><p>This brings back the ten starting items with sample amounts and removes items you added, including debts and repayments. Past months stay.</p>
+ <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Restore</button></div>`,()=>{snap();S.items=seed();renderAll();save();toast('Default items restored',true)},'Restore default items');
+
+function csv(){const q=x=>{x=x==null?'':String(x);return /[",\r\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x};
+ const h=['month','item_id','name','category','flow','currency','budget_native','actual_native','budget_ghs','actual_ghs','variance_ghs','used','custom','balance_owed','rate_ghs_per_usd'];
+ const rows=S.items.map(i=>{const c=CAT[i.cat],b=toG(i.budget,i.cur),a=toG(i.actual,i.cur);
+  return [S.month,i.id,i.name,c.t,c.flow==='in'?'money in':'money out',i.cur,i.budget,i.actual,b.toFixed(2),i.actual==null?'':a.toFixed(2),i.actual==null?'':(c.flow==='out'?b-a:a-b).toFixed(2),i.used,i.custom,i.owed,S.rate].map(q).join(',')});
+ const t=totals();rows.push('',['TOTAL out','','','','money out','GHS','','',t.ob.toFixed(2),t.oa.toFixed(2),(t.ob-t.oa).toFixed(2)].map(q).join(','),['TOTAL in','','','','money in','GHS','','',t.ib.toFixed(2),t.ia.toFixed(2),(t.ia-t.ib).toFixed(2)].map(q).join(','));
+ return '﻿'+[h.join(','),...rows].join('\r\n')}
+function copyText(d,msg){const ok=()=>toast(msg||'Copied');const sel=()=>{const ta=$('ta');if(!ta)return false;ta.select();try{return document.execCommand('copy')}catch(e){return false}};
+ (navigator.clipboard?navigator.clipboard.writeText(d):Promise.reject()).then(ok).catch(()=>sel()?ok():showText('Copy this text',d))}
+function showText(name,data){dialog(`<h2>${esc(name)}</h2><p>Copy this and paste it into Google Sheets or Excel, or save it as a file.</p><textarea readonly id="ta">${esc(data)}</textarea><div class="btns"><button class="btn" data-x>Close</button><button class="btn pri" id="cpy">Copy</button></div>`);
+ $('cpy').onclick=()=>copyText(data)}
+// Telegram cannot download a file made on the page, so inside Telegram exports open as text to copy
+function saveFile(name,data,type){if(TG||window.top!==window){showText(name,data);return}
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();toast('Downloading '+name)}catch(e){showText(name,data)}}
+$('bCsv').onclick=()=>saveFile(`budget-${S.month}.csv`,csv(),'text/csv');
+$('bCopy').onclick=()=>copyText(csv().slice(1),'CSV copied. Paste it into Sheets or Excel');
+$('bBak').onclick=()=>saveFile(`budget-backup-${S.month}.json`,JSON.stringify(S),'application/json');
+function restore(text){try{const d=JSON.parse(String(text).trim());if(!valid(d))throw 0;snap();S={...fresh(),...d};renderAll();save();toast('Backup restored',true)}catch(err){toast('That is not a ledger backup')}}
+$('bImp').onclick=()=>{dialog(`<h2>Restore a backup</h2><p>Paste the backup text, or choose the backup file. This replaces everything here now; you can undo it straight after.</p><textarea id="ta" placeholder="Paste backup here"></textarea><div class="btns"><button class="btn" id="pick">Choose file</button><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Restore</button></div>`,()=>restore($('ta').value),'Restore backup');
+ $('pick').onclick=()=>$('file').click()};
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;close();restore(await f.text())};
+
+let blocked=false;
+if(TG){try{TG.ready();TG.expand()}catch(e){}
+ const th=()=>{document.documentElement.dataset.theme=TG.colorScheme==='dark'?'dark':'light'};th();TG.onEvent('themeChanged',th);
+ try{TG.setHeaderColor('bg_color');TG.setBackgroundColor('bg_color')}catch(e){}
+ const u=TG.initDataUnsafe&&TG.initDataUnsafe.user;if(u)$('tgid').textContent='Your Telegram ID: '+u.id;
+ if(OWNER&&(!u||u.id!==OWNER)){blocked=true;document.body.innerHTML='<p style="padding:48px 24px;text-align:center">This app is private.</p>'}}
+if(!blocked){renderAll();
+ if(CS){document.body.classList.add('loading');$('status').textContent='Loading from your Telegram account…';
+  let done=false,t;
+  const finish=(r,failed)=>{if(done)return;done=true;clearTimeout(t);document.body.classList.remove('loading');
+   if(failed){$('status').textContent='Could not reach Telegram storage; changes save on this device only';return}
+   ready=true;if(valid(r)){S={...fresh(),...r};renderAll();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}$('status').textContent='Synced to your Telegram account'}
+   else save()};
+  t=setTimeout(()=>finish(null,true),8000);
+  cloudLoad().then(r=>finish(r)).catch(()=>finish(null,true))}
+ else $('status').textContent=TG?'This Telegram version cannot sync; saving on this device':'Saved on this device'}
+}
+</script>
+</body></html>
