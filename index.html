@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cedi Budget Ledger</title>
+<title>Budget Wise</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Libre+Caslon+Text:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -35,13 +35,20 @@ h1{font-size:clamp(32px,5vw,48px);margin-bottom:8px}
 @media(max-width:860px){.top{grid-template-columns:1fr}}
 @media(max-width:600px){.ctl{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<header class="band top">
+<style>
+.tabs{display:flex;gap:8px;max-width:1240px;margin:0 auto;padding:12px max(5vw,16px) 0;position:sticky;top:0;z-index:6;background:var(--bg)}
+.tab{height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--rule);background:none;font-weight:600;font-size:15px}
+.tab[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+body[data-tab=inv] .pb{display:none}body:not([data-tab=inv]) .pi{display:none}
+</style>
+<nav class="tabs" aria-label="Sections"><button class="tab" data-tab="budget" aria-current="true">Budget</button><button class="tab" data-tab="inv" aria-current="false">Invoices</button></nav>
+<header class="band top pb">
   <div><h1 id="title">Monthly ledger</h1><p class="mut" style="margin:0">Budgeted against actual, everything in Ghana cedis.</p><p class="status" id="status">Loading…</p></div>
   <div class="ctl">
     <label>Month<input type="month" id="month"></label>
     <label>GH¢ per $1<input id="rate" inputmode="decimal"></label>
     <label>Card FX fee %<input id="fee" inputmode="decimal" placeholder="0"></label>
-    <label>Income (GH¢)<input id="income" inputmode="decimal" placeholder="Optional"></label>
+    <label>Other income (GH¢)<input id="income" inputmode="decimal" placeholder="Optional"></label>
     <p class="rline" id="rline"></p>
   </div>
 </header>
@@ -62,12 +69,12 @@ h1{font-size:clamp(32px,5vw,48px);margin-bottom:8px}
 .bar .num{font-size:14px;white-space:nowrap;text-align:right}
 @media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr) auto}.track{grid-column:1/-1;grid-row:2}}
 </style>
-<section class="band" style="padding-top:22px">
+<section class="band pb" style="padding-top:22px">
   <div class="kpis">
     <div class="kpi"><h3>Total budgeted</h3><div class="kv" id="kBud"></div><div class="ks" id="kBudS"></div></div>
     <div class="kpi"><h3>Actual spend</h3><div class="kv" id="kAct"></div><div class="ks" id="kActS"></div></div>
     <div class="kpi lead" id="kVarC"><h3>Net variance</h3><div class="kv" id="kVar"></div><div class="ks" id="kVarS"></div></div>
-    <div class="kpi"><h3>Repayments received</h3><div class="kv" id="kIn"></div><div class="ks" id="kInS"></div></div>
+    <div class="kpi"><h3>Money in</h3><div class="kv" id="kIn"></div><div class="ks" id="kInS"></div></div>
     <div class="kpi"><h3>Cash left</h3><div class="kv" id="kLeft"></div><div class="ks" id="kLeftS"></div></div>
   </div>
   <div class="bars"><h2>By category</h2><div id="bars"></div></div>
@@ -115,8 +122,8 @@ h1{font-size:clamp(32px,5vw,48px);margin-bottom:8px}
  .row .var{grid-column:2/4;text-align:start;padding:0 0 0 2px}
 }
 </style>
-<main class="band" style="padding-top:0">
-  <p class="note">Starting amounts are samples. Replace them with your real bills; everything saves as you type.</p>
+<main class="band pb" style="padding-top:0">
+  <p class="note" id="hint"></p>
   <div id="ledger"></div>
 </main>
 
@@ -129,7 +136,7 @@ th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mut
 @media(max-width:760px){.tools{grid-template-columns:1fr}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
 </style>
-<section class="band tools">
+<section class="band tools pb">
   <div>
     <h2>Month tools</h2>
     <p>Start a new month to archive this one, clear actual spend and roll debt balances forward. Budgets stay.</p>
@@ -142,7 +149,7 @@ th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mut
     <div class="btns">
       <button class="btn" id="bBak">Download backup</button>
       <button class="btn" id="bImp">Restore backup</button>
-      <button class="btn" id="bDef">Restore default items</button>
+      <button class="btn" id="bDef">Reset to starter sections</button>
       <input type="file" id="file" accept=".json,application/json" hidden>
     </div>
     <p class="note" id="tgid"></p>
@@ -154,18 +161,76 @@ th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mut
 </section>
 
 <style>
+.ih{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between;padding-bottom:20px;border-bottom:1px solid var(--rule)}
+.ih h1{font-size:clamp(32px,5vw,48px);margin-bottom:6px}.ih p{margin:0}
+.ikp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:10px;overflow:hidden;margin:22px 0}
+.ikp>div{background:var(--bg);padding:14px 16px}.ikp h3{margin:0;font-size:13px;font-weight:500;color:var(--mut)}
+.ikp .kv{font-size:clamp(20px,2.4vw,26px)}.ikp>div:first-child{background:var(--teal);color:var(--on)}.ikp>div:first-child h3{color:inherit;opacity:.85}
+.irow{display:grid;grid-template-columns:120px minmax(0,1fr) 110px 130px 90px;gap:4px 14px;align-items:center;width:100%;min-height:56px;padding:10px 4px;border:0;border-bottom:1px solid var(--rule);background:none;text-align:left;font-size:15px}
+.irow:hover{background:var(--panel)}.ino{font-weight:700}.icl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.idt{color:var(--mut);font-size:14px}.iam{text-align:right;font-weight:600;white-space:nowrap}
+.chip{justify-self:end;display:inline-block;padding:3px 10px;border-radius:12px;font-size:13px;font-weight:600;white-space:nowrap;border:1px solid var(--rule);color:var(--mut)}
+.chip.paid{background:var(--teal);border-color:var(--teal);color:var(--on)}.chip.late{border-color:var(--over);color:var(--over)}.chip.sent{border-color:var(--ink);color:var(--ink)}
+@media(max-width:640px){.ikp{grid-template-columns:1fr 1fr}.ikp>div:first-child{grid-column:1/-1}
+ .irow{grid-template-columns:minmax(0,1fr) auto}.ino{grid-column:1}.chip{grid-column:2;grid-row:1}.icl{grid-column:1}.iam{grid-column:2;grid-row:2}.idt{grid-column:1/-1}}
+.biz{margin-top:30px;border:1px solid var(--rule);border-radius:10px;padding:4px 16px}
+.biz summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+.biz p{margin:0 0 12px;color:var(--mut);font-size:14px}
+.egrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin-bottom:14px}
+.f{display:grid;gap:4px;font-size:13px;color:var(--mut)}.f.wide{grid-column:1/-1}
+.f input,.f select,.f textarea,.ln input{height:44px;border:1px solid var(--rule);border-radius:8px;background:var(--field);color:var(--ink);padding:0 10px;font-size:16px;width:100%}
+.f textarea{height:auto;min-height:84px;padding:10px;font:16px/1.4 Inter,system-ui,sans-serif;resize:vertical}
+.f input:focus,.f select:focus,.f textarea:focus,.ln input:focus{outline:0;border-color:var(--teal)}
+.edtop{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+#ied h2{font-size:22px;margin:22px 0 10px}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) 80px 130px 120px 40px;gap:8px;align-items:end;padding:8px 0;border-bottom:1px solid var(--rule)}
+.ln label{display:grid;gap:4px;font-size:13px;color:var(--mut)}.ln .lq input,.ln .lp input{text-align:right}
+.la{text-align:right;font-weight:600;white-space:nowrap;padding-bottom:11px}
+@media(max-width:640px){.ln{grid-template-columns:70px minmax(0,1fr) minmax(0,1fr) 40px}.ln .ld{grid-column:1/4}.ln .lx{grid-column:4;grid-row:1}.ln .lq{grid-column:1}.ln .lp{grid-column:2}.ln .la{grid-column:3/5}}
+.tots{max-width:380px;margin:18px 0 0 auto;display:grid;gap:6px;font-size:15px}
+.tots div{display:flex;justify-content:space-between;gap:12px}.tots span:last-child{white-space:nowrap}
+.tots .gt{border-top:2px solid var(--ink);padding-top:8px;font-size:20px;font-weight:700}
+.ebtns{margin-top:22px;padding-top:18px;border-top:1px solid var(--rule)}.btn.dz{color:var(--over)}
+.iempty{padding:28px 0;color:var(--mut)}
+</style>
+<section class="band pi">
+  <div id="ihome">
+    <div class="ih"><div><h1>Invoices</h1><p class="mut">Make an invoice, then open it as a PDF to send to your client.</p></div><button class="btn pri" id="iNew">+ New invoice</button></div>
+    <div class="ikp">
+      <div><h3>Unpaid</h3><div class="kv" id="iUn"></div><div class="ks" id="iUnS"></div></div>
+      <div><h3>Paid this month</h3><div class="kv" id="iPd"></div></div>
+      <div><h3>Overdue</h3><div class="kv" id="iOd"></div></div>
+    </div>
+    <div id="ilist"></div>
+    <details class="biz" id="biz"><summary>Your business details</summary>
+      <p>These appear at the top of every invoice. Fill them in once.</p>
+      <div class="egrid">
+        <label class="f">Business name<input data-b="name" placeholder="For example: Auntie Ama’s Kitchen"></label>
+        <label class="f">Phone<input data-b="phone" inputmode="tel"></label>
+        <label class="f">Email<input data-b="email" inputmode="email"></label>
+        <label class="f">Invoice number prefix<input data-b="prefix"></label>
+        <label class="f wide">Address<input data-b="addr"></label>
+        <label class="f wide">How to pay you (shown on every invoice)<textarea data-b="pay" placeholder="For example: MTN MoMo 024 000 0000, name on account"></textarea></label>
+        <label class="f wide">Default note for new invoices<textarea data-b="notes"></textarea></label>
+      </div>
+    </details>
+  </div>
+  <div id="ied" hidden></div>
+</section>
+
+<style>
 .modal{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;place-items:center;padding:16px;z-index:20}
 .modal.open{display:grid}
 .dlg{background:var(--bg);border-radius:12px;width:100%;max-width:500px;padding:22px;max-height:90vh;overflow:auto}
 .dlg h2{font-size:24px;margin-bottom:10px}.dlg p{margin:0 0 12px;color:var(--mut)}
 .dlg .fl{display:grid;gap:4px;font-size:13px;color:var(--mut);margin-bottom:12px}
+.dlg .fl select{height:44px;border:1px solid var(--rule);border-radius:8px;background:var(--field);color:var(--ink);padding:0 10px;font-size:16px;width:100%}
 .dlg .fl input{height:44px;border:1px solid var(--rule);border-radius:8px;background:var(--field);color:var(--ink);padding:0 10px;font-size:16px;width:100%}
 .dlg label.opt{display:flex;gap:10px;align-items:center;min-height:44px}
 .dlg label.opt input{width:20px;height:20px;accent-color:var(--teal)}
 .dlg textarea{width:100%;height:200px;font:13px/1.4 ui-monospace,monospace;border:1px solid var(--rule);border-radius:8px;padding:8px;background:var(--field);color:var(--ink)}
 .dlg .btns{justify-content:flex-end;margin-top:14px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,140%);background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;transition:transform .25s;z-index:30;max-width:calc(100vw - 32px)}
-.toast.show{transform:translate(-50%,0)}.toast button{height:40px;border:0;border-radius:8px;padding:0 14px;background:var(--teal);color:var(--on);font-weight:600}
+.toast{visibility:hidden}.toast.show{transform:translate(-50%,0);visibility:visible}.toast button{height:40px;border:0;border-radius:8px;padding:0 14px;background:var(--teal);color:var(--on);font-weight:600}
 </style>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="dlg" id="dlg"></div></div>
 <div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tUndo">Undo</button></div>
@@ -173,27 +238,35 @@ th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mut
 <script>
 {
 const KEY='cedi-ledger-v1', $=s=>document.getElementById(s);
-const CATS=[
+const LEGACY=[
  {k:'subs',t:'Subscriptions',d:'Billed in US dollars, converted at your rate.',cur:'USD',flow:'out'},
  {k:'fixed',t:'Fixed expenses',d:'Utilities billed in cedis.',cur:'GHS',flow:'out'},
  {k:'other',t:'Other allocations',d:'Living costs.',cur:'GHS',flow:'out'},
  {k:'debt',t:'Debts paid off',d:'Repayments you make. Add the balance owed to see what is left.',cur:'GHS',flow:'out',owed:1},
  {k:'recv',t:'Loan repayments received',d:'Money paid back to you. Counts as money in, not spending.',cur:'GHS',flow:'in',owed:1}];
-const dcats=()=>CATS.map(c=>({...c}));
+// New users start with empty sections; ledgers saved before sections existed keep the original five.
+const STARTER=[
+ {k:'sales',t:'Sales and income',d:'Invoice payments and other money coming in.',cur:'GHS',flow:'in'},
+ {k:'bills',t:'Bills',d:'Rent, electricity, water, internet.',cur:'GHS',flow:'out'},
+ {k:'subs',t:'Subscriptions',d:'Apps and services. Tap the currency to switch between $ and GH¢.',cur:'USD',flow:'out'},
+ {k:'daily',t:'Everyday spending',d:'Food, transport, airtime.',cur:'GHS',flow:'out'},
+ {k:'debt',t:'Debts paid off',d:'Repayments you make. Add the balance owed to see what is left.',cur:'GHS',flow:'out',owed:1},
+ {k:'recv',t:'Money paid back to me',d:'Loans people repay you. Counts as money in, not spending.',cur:'GHS',flow:'in',owed:1}];
+const CATS=LEGACY,legacy=()=>LEGACY.map(c=>({...c})),starter=()=>STARTER.map(c=>({...c}));
 const catOf=k=>(S.cats||CATS).find(c=>c.k===k);
 const uid=()=>Math.random().toString(36).slice(2,10);
 const mk=(name,cat,cur,budget,custom=false)=>({id:uid(),name,cat,cur,budget,actual:null,used:false,custom,owed:null});
-const seed=()=>[mk('Magnific AI','subs','USD',24),mk('Envato Elements','subs','USD',16.5),mk('Adobe Creative Cloud','subs','USD',69.99),mk('ElevenLabs','subs','USD',22),mk('Suno','subs','USD',10),
- mk('Internet','fixed','GHS',650),mk('Electricity','fixed','GHS',500),mk('Rent','other','GHS',3000),mk('Food','other','GHS',2500),mk('Miscellaneous','other','GHS',800)];
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-const fresh=()=>({v:1,month:ym(new Date()),rate:11.6,rateMode:'auto',live:null,fee:0,income:0,items:seed(),cats:dcats(),history:[]});
+const fresh=()=>({v:1,month:ym(new Date()),rate:11.6,rateMode:'auto',live:null,fee:0,income:0,items:[],cats:starter(),history:[],
+ inv:{biz:{name:'',phone:'',email:'',addr:'',pay:'',notes:'Thank you for your business.',prefix:'INV-'},next:1,list:[]}});
+const up=r=>{const f=fresh(),ri=r.inv||{};return{...f,...r,cats:Array.isArray(r.cats)&&r.cats.length?r.cats:legacy(),inv:{...f.inv,...ri,biz:{...f.inv.biz,...(ri.biz||{})},list:Array.isArray(ri.list)?ri.list:[]}}};
 const TG=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)?Telegram.WebApp:null;
 const CS=TG&&TG.isVersionAtLeast&&TG.isVersionAtLeast('6.9')?TG.CloudStorage:null;
 const OWNER=null; // optional: put your numeric Telegram ID here to lock the app to your account
 const valid=r=>{if(!r||!Array.isArray(r.items))return false;const cl=Array.isArray(r.cats)&&r.cats.length?r.cats:CATS;
  return cl.every(c=>c&&c.k&&typeof c.t==='string')&&r.items.every(i=>i&&cl.some(c=>c.k===i.cat))};
 let S=fresh(),ready=!CS,lastN=0;
-try{const r=JSON.parse(localStorage.getItem(KEY));if(valid(r))S={...fresh(),...r}}catch(e){}
+try{const r=JSON.parse(localStorage.getItem(KEY));if(valid(r))S=up(r)}catch(e){}
 const cs=(fn,...a)=>new Promise((res,rej)=>{try{CS[fn](...a,(err,val)=>err?rej(err):res(val))}catch(e){rej(e)}});
 const CH=3800; // Telegram keeps at most 4096 characters per key, so the ledger is split into parts
 async function cloudLoad(){const n=parseInt(await cs('getItem','ln'),10)||0;lastN=n;if(!n)return null;
@@ -251,7 +324,8 @@ function refreshRow(row,i){const c=catOf(i.cat),m=row.querySelector('.meta'),vr=
  if(c.flow==='out'){vr.textContent=Math.abs(d)<.005?'On budget':gh(Math.abs(d))+(d>0?' under':' over');vr.className='var '+(d<-.004?'over':'under')}
  else{vr.textContent=Math.abs(d)<.005?'In full':gh(Math.abs(d))+(d>0?' short':' extra');vr.className='var '+(d>.004?'over':'under')}}
 
-function renderLedger(){$('ledger').innerHTML=S.cats.map(c=>{const its=S.items.filter(i=>i.cat===c.k),k=esc(c.k);
+function renderLedger(){$('hint').textContent=S.items.length?'':'Add your own items to each section. Use Rename or Remove section to make the sections fit your life; everything saves as you type.';
+ $('ledger').innerHTML=S.cats.map(c=>{const its=S.items.filter(i=>i.cat===c.k),k=esc(c.k);
  return `<section class="cat${c.owed?' owe':''}" data-cat="${k}"><div class="ch"><div><h2>${esc(c.t)}</h2><p>${esc(c.d||(c.flow==='in'?'Money in, not spending.':''))}</p></div>
  <div class="chr"><div class="sub" data-sub="${k}"></div><div class="cact"><button class="lnk" data-ren="${k}">Rename</button><button class="lnk dz" data-cdel="${k}">Remove section</button></div></div></div>
  ${its.length?its.map(i=>rowHTML(i,c)).join(''):`<p class="empty">Nothing here yet.</p>`}
@@ -278,7 +352,7 @@ function renderHist(){const h=S.history||[];
   return `<tr><td>${esc(mLabel(r.month))}</td><td>${gh(r.bud)}</td><td>${gh(r.act)}</td><td class="${d<0?'over':'under'}">${gh(d)}</td><td>${gh(r.recv)}</td><td>${esc(Number(r.rate).toFixed(2))}</td><td><button class="del" data-hdel="${ix}" aria-label="Remove month">×</button></td></tr>`}).join('')}</tbody></table>`
   :'<p>Months you close appear here with their totals.</p>'}
 
-function renderAll(){$('month').value=S.month;$('rate').value=S.rate;$('fee').value=S.fee||'';$('income').value=S.income||'';renderLedger();summary();renderHist()}
+function renderAll(){$('month').value=S.month;$('rate').value=S.rate;$('fee').value=S.fee||'';$('income').value=S.income||'';renderLedger();summary();renderHist();renderInv()}
 const refreshAll=()=>{document.querySelectorAll('.row').forEach(r=>refreshRow(r,find(r.dataset.id)));summary()};
 
 const L=$('ledger');
@@ -359,8 +433,8 @@ $('bNew').onclick=()=>dialog(`<h2>Start ${esc(mLabel(nextM(S.month)))}?</h2><p>A
  for(const i of S.items){if(roll&&i.owed!=null&&i.actual!=null)i.owed=Math.max(0,+(i.owed-i.actual).toFixed(2));i.actual=null;i.used=false}
  S.month=nextM(S.month);renderAll();save();toast(`${mLabel(S.month)} started`,true)},'Start new month');
 
-$('bDef').onclick=()=>dialog(`<h2>Restore default items?</h2><p>This brings back the five starting sections and ten starting items with sample amounts. Sections and items you added are removed. Past months stay. You can undo straight after.</p>
- <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Restore</button></div>`,()=>{snap();S.items=seed();S.cats=dcats();renderAll();save();toast('Default items restored',true)},'Restore default items');
+$('bDef').onclick=()=>dialog(`<h2>Reset to starter sections?</h2><p>This clears every section and item and puts back the empty starter sections. Past months and invoices stay. You can undo straight after.</p>
+ <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Reset</button></div>`,()=>{snap();S.items=[];S.cats=starter();renderAll();save();toast('Starter sections back',true)},'Reset');
 
 function csv(){const q=x=>{x=x==null?'':String(x);return /[",\r\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x};
  const h=['month','item_id','name','category','flow','currency','budget_native','actual_native','budget_ghs','actual_ghs','variance_ghs','used','paused','balance_owed','rate_ghs_per_usd'];
@@ -378,10 +452,86 @@ function saveFile(name,data,type){if(TG||window.top!==window){showText(name,data
 $('bCsv').onclick=()=>saveFile(`budget-${S.month}.csv`,csv(),'text/csv');
 $('bCopy').onclick=()=>copyText(csv().slice(1),'CSV copied. Paste it into Sheets or Excel');
 $('bBak').onclick=()=>saveFile(`budget-backup-${S.month}.json`,JSON.stringify(S),'application/json');
-function restore(text){try{const d=JSON.parse(String(text).trim());if(!valid(d))throw 0;snap();S={...fresh(),...d};renderAll();save();toast('Backup restored',true)}catch(err){toast('That is not a ledger backup')}}
+function restore(text){try{const d=JSON.parse(String(text).trim());if(!valid(d))throw 0;snap();S=up(d);renderAll();save();toast('Backup restored',true)}catch(err){toast('That is not a ledger backup')}}
 $('bImp').onclick=()=>{dialog(`<h2>Restore a backup</h2><p>Paste the backup text, or choose the backup file. This replaces everything here now; you can undo it straight after.</p><textarea id="ta" placeholder="Paste backup here"></textarea><div class="btns"><button class="btn" id="pick">Choose file</button><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Restore</button></div>`,()=>restore($('ta').value),'Restore backup');
  $('pick').onclick=()=>$('file').click()};
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;close();restore(await f.text())};
+
+// ---------- Invoices ----------
+let curInv=null;
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const addDays=(s,n)=>{const[y,m,d]=s.split('-').map(Number),t=new Date(y,m-1,d+n);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
+const dLabel=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
+const fm=(n,c)=>c==='USD'?usd(n):gh(n);
+function invTot(x){const sub=x.lines.reduce((a,l)=>a+(+l.q||0)*(+l.p||0),0),disc=+x.disc||0,del=+x.del||0,base=sub-disc+del,tax=base*(+x.tax||0)/100;return{sub,disc,del,tax,total:base+tax}}
+function stat(x){if(x.status==='paid')return['Paid','paid'];if(x.status!=='sent')return['Draft','draft'];return x.due&&x.due<today()?['Overdue','late']:['Sent','sent']}
+const getInv=()=>S.inv.list.find(x=>x.id===curInv);
+function renderInv(){if(curInv&&!getInv())curInv=null;$('ihome').hidden=!!curInv;$('ied').hidden=!curInv;
+ document.querySelectorAll('[data-b]').forEach(el=>{if(document.activeElement!==el)el.value=S.inv.biz[el.dataset.b]||''});
+ if(curInv)renderEd();else renderList()}
+function renderList(){const L=S.inv.list.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.n||0)-(a.n||0)),mo=today().slice(0,7);
+ let un=0,unN=0,pd=0,od=0;for(const x of L){const t=toG(invTot(x).total,x.cur),[,k]=stat(x);if(k==='paid'){if((x.paidAt||'').slice(0,7)===mo)pd+=t}else if(x.status==='sent'){un+=t;unN++;if(k==='late')od+=t}}
+ $('iUn').textContent=gh(un);$('iUnS').textContent=unN?`${unN} invoice${unN>1?'s':''} sent and not paid`:'Nothing waiting';$('iPd').textContent=gh(pd);$('iOd').textContent=gh(od);
+ $('ilist').innerHTML=L.length?L.map(x=>{const[lb,k]=stat(x);return `<button class="irow" data-open="${esc(x.id)}"><span class="ino">${esc(x.no)}</span><span class="icl">${esc(x.client||'No client yet')}</span><span class="idt">${esc(dLabel(x.date))}</span><span class="iam">${fm(invTot(x).total,x.cur)}</span><span class="chip ${k}">${lb}</span></button>`}).join('')
+  :`<p class="iempty">No invoices yet. Tap <b>New invoice</b> to make your first one.${S.inv.biz.name?'':' Add your business details below first, so they show on the invoice.'}</p>`}
+function lineHTML(l,ix,c){return `<div class="ln" data-li="${ix}"><label class="ld"><span>Item</span><input data-lk="d" value="${esc(l.d)}" placeholder="For example: Jollof with chicken"></label>
+ <label class="lq"><span>Qty</span><input data-lk="q" inputmode="decimal" value="${esc(v(l.q))}"></label><label class="lp"><span>Unit price</span><input data-lk="p" inputmode="decimal" value="${esc(v(l.p))}"></label>
+ <span class="la">${fm((+l.q||0)*(+l.p||0),c)}</span><button class="del lx" data-act="rmline" aria-label="Remove line">×</button></div>`}
+function renderEd(){const x=getInv(),[lb,k]=stat(x),F=(key,label,extra='')=>`<label class="f">${label}<input data-k="${key}" value="${esc(v(x[key]))}"${extra}></label>`;
+ $('ied').innerHTML=`<div class="edtop"><button class="lnk" data-act="back">← All invoices</button><span class="chip ${k}">${lb}</span></div>
+ <div class="egrid">${F('no','Invoice number')}${F('date','Date',' type="date"')}${F('due','Due date',' type="date"')}
+  <label class="f">Currency<select data-k="cur"><option value="GHS"${x.cur==='GHS'?' selected':''}>GH¢ cedis</option><option value="USD"${x.cur==='USD'?' selected':''}>US dollars</option></select></label></div>
+ <h2>Bill to</h2><div class="egrid">${F('client','Client name')}${F('contact','Phone or email')}<label class="f wide">Address or delivery location<input data-k="addr" value="${esc(x.addr||'')}"></label></div>
+ <h2>Items</h2><div id="lines">${x.lines.map((l,i)=>lineHTML(l,i,x.cur)).join('')}</div>
+ <button class="btn addrow" data-act="addline">+ Add line</button>
+ <div class="egrid" style="margin-top:18px">${F('del','Delivery fee',' inputmode="decimal" placeholder="0"')}${F('disc','Discount',' inputmode="decimal" placeholder="0"')}${F('tax','Tax or levy %',' inputmode="decimal" placeholder="0"')}</div>
+ <label class="f wide">Note on the invoice<textarea data-k="notes">${esc(x.notes||'')}</textarea></label>
+ <div class="tots" id="tots"></div>
+ <div class="btns ebtns"><button class="btn pri" data-act="pdf">Open as PDF</button><button class="btn" data-act="paid">${x.status==='paid'?'Mark unpaid':'Mark paid'}</button>${x.status==='draft'?'<button class="btn" data-act="sent">Mark sent</button>':''}<button class="btn" data-act="dup">Duplicate</button><button class="btn dz" data-act="del">Delete</button></div>`;
+ refreshTots()}
+function refreshTots(){const x=getInv();if(!x)return;const t=invTot(x),c=x.cur;
+ document.querySelectorAll('#lines .ln').forEach(r=>{const l=x.lines[+r.dataset.li];r.querySelector('.la').textContent=fm((+l.q||0)*(+l.p||0),c)});
+ $('tots').innerHTML=`<div><span>Subtotal</span><span>${fm(t.sub,c)}</span></div>${t.del?`<div><span>Delivery</span><span>${fm(t.del,c)}</span></div>`:''}${t.disc?`<div><span>Discount</span><span>−${fm(t.disc,c)}</span></div>`:''}${t.tax?`<div><span>Tax or levy (${esc(String(+x.tax))}%)</span><span>${fm(t.tax,c)}</span></div>`:''}<div class="gt"><span>Total</span><span>${fm(t.total,c)}</span></div>`}
+function newInv(from){const b=S.inv.biz,n=S.inv.next||1,d=today();
+ const x={id:uid(),n,no:(b.prefix||'')+String(n).padStart(4,'0'),date:d,due:addDays(d,7),client:'',contact:'',addr:'',cur:'GHS',lines:[{d:'',q:1,p:null}],disc:null,del:null,tax:null,notes:b.notes||'',status:'draft',paidAt:null};
+ if(from)Object.assign(x,{client:from.client,contact:from.contact,addr:from.addr,cur:from.cur,lines:from.lines.map(l=>({...l})),disc:from.disc,del:from.del,tax:from.tax,notes:from.notes});
+ S.inv.next=n+1;S.inv.list.push(x);curInv=x.id;renderInv();save();window.scrollTo(0,0);const c=document.querySelector('#ied [data-k=client]');c&&c.focus({preventScroll:true})}
+$('iNew').onclick=()=>newInv();
+$('ilist').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(!b)return;curInv=b.dataset.open;renderInv();window.scrollTo(0,0)});
+$('biz').addEventListener('input',e=>{const k=e.target.dataset.b;if(!k)return;S.inv.biz[k]=e.target.value;save();if(!curInv)renderList()});
+const ED=$('ied');
+ED.addEventListener('input',e=>{const el=e.target,x=getInv();if(!x)return;
+ if(el.dataset.k){const k=el.dataset.k;x[k]=['disc','del','tax'].includes(k)?num(el.value):el.value;if(k==='due'||k==='cur')ED.querySelector('.chip').textContent=stat(x)[0]}
+ else if(el.dataset.lk){const l=x.lines[+el.closest('.ln').dataset.li];l[el.dataset.lk]=el.dataset.lk==='d'?el.value:num(el.value)}
+ refreshTots();save()});
+ED.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const x=getInv(),a=b.dataset.act;
+ if(a==='back'){curInv=null;renderInv();return}
+ if(a==='addline'){x.lines.push({d:'',q:1,p:null});renderEd();save();const r=ED.querySelectorAll('.ln [data-lk=d]');r[r.length-1].focus();return}
+ if(a==='rmline'){x.lines.splice(+b.closest('.ln').dataset.li,1);if(!x.lines.length)x.lines.push({d:'',q:1,p:null});renderEd();save();return}
+ if(a==='sent'){x.status='sent';renderEd();save();toast(`${x.no} marked sent`);return}
+ if(a==='dup'){newInv(x);toast('Copied into a new invoice');return}
+ if(a==='del'){dialog(`<h2>Delete ${esc(x.no)}?</h2><p>You can undo straight after.</p><div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Delete</button></div>`,()=>{snap();S.inv.list=S.inv.list.filter(y=>y!==x);curInv=null;renderInv();save();toast(`Deleted ${x.no}`,true)},'Delete invoice');return}
+ if(a==='paid'){markPaid(x);return}
+ if(a==='pdf')openPdf(x)});
+function markPaid(x){if(x.status==='paid'){x.status='sent';x.paidAt=null;renderEd();save();toast(`${x.no} marked unpaid`);return}
+ const ins=S.cats.filter(c=>c.flow==='in'),t=+invTot(x).total.toFixed(2);
+ dialog(`<h2>Mark ${esc(x.no)} as paid?</h2><p>${fm(t,x.cur)} from ${esc(x.client||'this client')}.</p>
+ ${ins.length?`<label class="opt"><input type="checkbox" id="pAdd" checked> Add it to this month’s budget as money in</label><label class="fl">Section<select id="pSec">${ins.map(c=>`<option value="${esc(c.k)}">${esc(c.t)}</option>`).join('')}</select></label>`:''}
+ <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Mark paid</button></div>`,()=>{
+  x.status='paid';x.paidAt=today();
+  if(ins.length&&$('pAdd').checked)S.items.push({...mk(`${x.no} · ${x.client||'Invoice'}`,$('pSec').value,x.cur,t,true),actual:t,used:true});
+  renderLedger();summary();renderEd();save();toast(`${x.no} marked paid`)},'Mark paid')}
+const b64=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+function openPdf(x){const b=S.inv.biz,lines=x.lines.filter(l=>(l.d||'').trim()||+l.p);
+ if(!lines.length){toast('Add at least one item first');return}
+ const data={b:{name:b.name,phone:b.phone,email:b.email,addr:b.addr,pay:b.pay},i:{no:x.no,date:x.date,due:x.due,client:x.client,contact:x.contact,addr:x.addr,cur:x.cur,lines,disc:x.disc,del:x.del,tax:x.tax,notes:x.notes,status:x.status}};
+ const url=new URL('invoice.html',location.href.split('#')[0]).href+'#d='+b64(JSON.stringify(data));
+ if(!b.name)toast('Tip: add your business name under Your business details');
+ if(TG){try{TG.openLink(url);return}catch(e){}}
+ const w=window.open(url,'_blank');if(!w)location.href=url}
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>setTab(t.dataset.tab));
+function setTab(k){document.body.dataset.tab=k;document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-current',String(t.dataset.tab===k)));try{localStorage.setItem('bw-tab',k)}catch(e){}window.scrollTo(0,0)}
+try{setTab(localStorage.getItem('bw-tab')==='inv'?'inv':'budget')}catch(e){setTab('budget')}
 
 let blocked=false;
 if(TG){try{TG.ready();TG.expand()}catch(e){}
@@ -394,7 +544,7 @@ if(!blocked){renderAll();
   let done=false,t;
   const finish=(r,failed)=>{if(done)return;done=true;clearTimeout(t);document.body.classList.remove('loading');
    if(failed){$('status').textContent='Could not reach Telegram storage; changes save on this device only';applyLive();return}
-   ready=true;if(valid(r)){S={...fresh(),...r};renderAll();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}$('status').textContent='Synced to your Telegram account'}
+   ready=true;if(valid(r)){S=up(r);renderAll();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}$('status').textContent='Synced to your Telegram account'}
    else save();applyLive()};
   t=setTimeout(()=>finish(null,true),8000);
   cloudLoad().then(r=>finish(r)).catch(()=>finish(null,true))}

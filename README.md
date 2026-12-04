@@ -1,3 +1,3 @@
-# Cedi Budget Ledger
+# Budget Wise
 
-Telegram Mini App for monthly budget vs actual spending in GH¢ (USD subscriptions converted at an adjustable rate). Data is saved in the user's Telegram CloudStorage, not in this repo.
+Telegram Mini App: a monthly budget (budgeted vs actual, GH¢ with live USD rate) and simple invoices that open as a printable PDF page. Each user's data is saved in their own Telegram CloudStorage, never in this repo.
