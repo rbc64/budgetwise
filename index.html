@@ -99,7 +99,13 @@ h1{font-size:clamp(32px,5vw,48px);margin-bottom:8px}
 .var{text-align:right;font-weight:600;font-size:14px;white-space:nowrap;align-self:center;padding-top:18px}
 .del{width:40px;height:44px;border:0;background:none;color:var(--mut);font-size:24px;border-radius:8px}.del:hover{color:var(--over);background:var(--panel)}
 .done .name{color:var(--teal)}
+.ps{min-height:32px;padding:0 8px;font-size:13px;margin-top:2px}
+.paused .fld,.paused .chk,.paused .name{opacity:.45}.paused .chk{pointer-events:none}
 .empty{color:var(--mut);margin:14px 0;font-size:15px}
+.chr{display:grid;justify-items:end;gap:2px}.cact{display:flex;flex-wrap:wrap;gap:2px}
+.lnk{min-height:36px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--teal);font-weight:600;font-size:14px}.lnk:hover{background:var(--panel)}.lnk.dz{color:var(--over)}
+.newsec{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:30px;padding-top:20px;border-top:1px dashed var(--rule);font-size:14px}
+@media(max-width:600px){.chr{justify-items:start}}
 .addrow{margin-top:12px}
 .note{font-size:13px;color:var(--mut);margin:10px 0 0}
 @media(max-width:760px){
@@ -152,6 +158,8 @@ th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mut
 .modal.open{display:grid}
 .dlg{background:var(--bg);border-radius:12px;width:100%;max-width:500px;padding:22px;max-height:90vh;overflow:auto}
 .dlg h2{font-size:24px;margin-bottom:10px}.dlg p{margin:0 0 12px;color:var(--mut)}
+.dlg .fl{display:grid;gap:4px;font-size:13px;color:var(--mut);margin-bottom:12px}
+.dlg .fl input{height:44px;border:1px solid var(--rule);border-radius:8px;background:var(--field);color:var(--ink);padding:0 10px;font-size:16px;width:100%}
 .dlg label.opt{display:flex;gap:10px;align-items:center;min-height:44px}
 .dlg label.opt input{width:20px;height:20px;accent-color:var(--teal)}
 .dlg textarea{width:100%;height:200px;font:13px/1.4 ui-monospace,monospace;border:1px solid var(--rule);border-radius:8px;padding:8px;background:var(--field);color:var(--ink)}
@@ -171,17 +179,19 @@ const CATS=[
  {k:'other',t:'Other allocations',d:'Living costs.',cur:'GHS',flow:'out'},
  {k:'debt',t:'Debts paid off',d:'Repayments you make. Add the balance owed to see what is left.',cur:'GHS',flow:'out',owed:1},
  {k:'recv',t:'Loan repayments received',d:'Money paid back to you. Counts as money in, not spending.',cur:'GHS',flow:'in',owed:1}];
-const CAT=Object.fromEntries(CATS.map(c=>[c.k,c]));
+const dcats=()=>CATS.map(c=>({...c}));
+const catOf=k=>(S.cats||CATS).find(c=>c.k===k);
 const uid=()=>Math.random().toString(36).slice(2,10);
 const mk=(name,cat,cur,budget,custom=false)=>({id:uid(),name,cat,cur,budget,actual:null,used:false,custom,owed:null});
 const seed=()=>[mk('Magnific AI','subs','USD',24),mk('Envato Elements','subs','USD',16.5),mk('Adobe Creative Cloud','subs','USD',69.99),mk('ElevenLabs','subs','USD',22),mk('Suno','subs','USD',10),
  mk('Internet','fixed','GHS',650),mk('Electricity','fixed','GHS',500),mk('Rent','other','GHS',3000),mk('Food','other','GHS',2500),mk('Miscellaneous','other','GHS',800)];
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
-const fresh=()=>({v:1,month:ym(new Date()),rate:11.6,rateMode:'auto',live:null,fee:0,income:0,items:seed(),history:[]});
+const fresh=()=>({v:1,month:ym(new Date()),rate:11.6,rateMode:'auto',live:null,fee:0,income:0,items:seed(),cats:dcats(),history:[]});
 const TG=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)?Telegram.WebApp:null;
 const CS=TG&&TG.isVersionAtLeast&&TG.isVersionAtLeast('6.9')?TG.CloudStorage:null;
 const OWNER=null; // optional: put your numeric Telegram ID here to lock the app to your account
-const valid=r=>!!r&&Array.isArray(r.items)&&r.items.every(i=>i&&CAT[i.cat]);
+const valid=r=>{if(!r||!Array.isArray(r.items))return false;const cl=Array.isArray(r.cats)&&r.cats.length?r.cats:CATS;
+ return cl.every(c=>c&&c.k&&typeof c.t==='string')&&r.items.every(i=>i&&cl.some(c=>c.k===i.cat))};
 let S=fresh(),ready=!CS,lastN=0;
 try{const r=JSON.parse(localStorage.getItem(KEY));if(valid(r))S={...fresh(),...r}}catch(e){}
 const cs=(fn,...a)=>new Promise((res,rej)=>{try{CS[fn](...a,(err,val)=>err?rej(err):res(val))}catch(e){rej(e)}});
@@ -214,24 +224,25 @@ let tT;function toast(msg,undo){$('tMsg').textContent=msg;$('tUndo').hidden=!und
 $('tUndo').onclick=()=>{if(!undoSnap)return;S=JSON.parse(undoSnap);undoSnap=null;renderAll();save();$('toast').classList.remove('show')};
 
 function totals(){const t={ob:0,oa:0,ib:0,ia:0,n:0,paid:0,usdB:0,cat:{}};
- for(const c of CATS)t.cat[c.k]={b:0,a:0,n:0,paid:0};
- for(const i of S.items){const c=CAT[i.cat];if(!c)continue;const b=toG(i.budget,i.cur),a=toG(i.actual,i.cur),x=t.cat[i.cat];
+ for(const c of S.cats)t.cat[c.k]={b:0,a:0,n:0,paid:0};
+ for(const i of S.items){const c=catOf(i.cat);if(!c||i.paused)continue;const b=toG(i.budget,i.cur),a=toG(i.actual,i.cur),x=t.cat[i.cat];
   x.b+=b;x.a+=a;x.n++;if(i.used)x.paid++;
   if(c.flow==='out'){t.ob+=b;t.oa+=a;t.n++;if(i.used)t.paid++;if(i.cur==='USD')t.usdB+=i.budget||0}else{t.ib+=b;t.ia+=a}}
  return t}
 
 function rowHTML(i,c){const sym=i.cur==='USD'?'$':'GH¢';
- const pre=i.custom?`<button type="button" class="cur" data-f="cur" aria-label="Switch currency">${sym}</button>`:`<i>${sym}</i>`;
+ const pre=`<button type="button" class="cur" data-f="cur" aria-label="Switch currency">${sym}</button>`;
  return `<div class="row${i.used?' done':''}" data-id="${esc(i.id)}">
  <label class="chk"><input type="checkbox" data-f="used"${i.used?' checked':''}><span class="box"></span><span class="sr">Used: fill actual with budget</span></label>
- <div class="nm"><input class="name" data-f="name" value="${esc(i.name)}" aria-label="Item name"><div class="meta"></div></div>
+ <div class="nm"><input class="name" data-f="name" value="${esc(i.name)}" aria-label="Item name"><div class="meta"></div><button type="button" class="lnk ps" data-f="pause">${i.paused?'Resume':'Pause'}</button></div>
  <label class="fld fb"><span>Budget</span><span class="in">${pre}<input data-f="budget" inputmode="decimal" value="${esc(v(i.budget))}"></span></label>
  <label class="fld fa"><span>${c.flow==='in'?'Received':'Actual spend'}</span><span class="in"><i>${sym}</i><input data-f="actual" inputmode="decimal" placeholder="—" value="${esc(v(i.actual))}"></span></label>
  ${c.owed?`<label class="fld fo"><span>${c.flow==='in'?'They still owe':'Balance owed'}</span><span class="in"><i>${sym}</i><input data-f="owed" inputmode="decimal" placeholder="Optional" value="${esc(v(i.owed))}"></span></label>`:''}
  <div class="var"></div>
- ${i.custom?'<button type="button" class="del" data-f="del" aria-label="Remove item">×</button>':'<span></span>'}</div>`}
+ <button type="button" class="del" data-f="del" aria-label="Remove item">×</button></div>`}
 
-function refreshRow(row,i){const c=CAT[i.cat],m=row.querySelector('.meta'),vr=row.querySelector('.var');row.classList.toggle('done',i.used);
+function refreshRow(row,i){const c=catOf(i.cat),m=row.querySelector('.meta'),vr=row.querySelector('.var');row.classList.toggle('done',i.used);row.classList.toggle('paused',!!i.paused);
+ if(i.paused){m.textContent='Paused: not counted until you resume it';vr.textContent='Paused';vr.className='var mut';return}
  const parts=[];if(i.cur==='USD'){parts.push('≈ '+gh(toG(i.budget,'USD'))+' budgeted');if(i.actual!=null)parts.push(gh(toG(i.actual,'USD'))+' actual')}
  if(c.owed&&i.owed!=null){const left=Math.max(0,i.owed-(i.actual||0));parts.push(left===0?'Cleared after this month':(i.cur==='USD'?usd(left):gh(left))+' left after this month')}
  m.textContent=parts.join(' · ');
@@ -240,23 +251,25 @@ function refreshRow(row,i){const c=CAT[i.cat],m=row.querySelector('.meta'),vr=ro
  if(c.flow==='out'){vr.textContent=Math.abs(d)<.005?'On budget':gh(Math.abs(d))+(d>0?' under':' over');vr.className='var '+(d<-.004?'over':'under')}
  else{vr.textContent=Math.abs(d)<.005?'In full':gh(Math.abs(d))+(d>0?' short':' extra');vr.className='var '+(d>.004?'over':'under')}}
 
-function renderLedger(){$('ledger').innerHTML=CATS.map(c=>{const its=S.items.filter(i=>i.cat===c.k);
- return `<section class="cat${c.owed?' owe':''}" data-cat="${c.k}"><div class="ch"><div><h2>${c.t}</h2><p>${c.d}</p></div><div class="sub" data-sub="${c.k}"></div></div>
+function renderLedger(){$('ledger').innerHTML=S.cats.map(c=>{const its=S.items.filter(i=>i.cat===c.k),k=esc(c.k);
+ return `<section class="cat${c.owed?' owe':''}" data-cat="${k}"><div class="ch"><div><h2>${esc(c.t)}</h2><p>${esc(c.d||(c.flow==='in'?'Money in, not spending.':''))}</p></div>
+ <div class="chr"><div class="sub" data-sub="${k}"></div><div class="cact"><button class="lnk" data-ren="${k}">Rename</button><button class="lnk dz" data-cdel="${k}">Remove section</button></div></div></div>
  ${its.length?its.map(i=>rowHTML(i,c)).join(''):`<p class="empty">Nothing here yet.</p>`}
- <button class="btn addrow" data-add="${c.k}">+ Add ${c.flow==='in'?'repayment':c.k==='debt'?'debt payment':'item'}</button></section>`}).join('');
+ <button class="btn addrow" data-add="${k}">+ Add ${c.flow==='in'?'entry':c.k==='debt'?'debt payment':'item'}</button></section>`}).join('')
+ +`<div class="newsec"><button class="btn pri" data-newsec="1">+ Add section</button><span class="mut">For a new kind of cost, such as transport or school fees.</span></div>`;
  document.querySelectorAll('.row').forEach(r=>refreshRow(r,find(r.dataset.id)))}
 
 function summary(){const t=totals(),dv=t.ob-t.oa;
- $('kBud').textContent=gh(t.ob);$('kBudS').textContent=`${t.n} items · ${usd(t.usdB)} in subscriptions`;
+ $('kBud').textContent=gh(t.ob);$('kBudS').textContent=`${t.n} items · ${usd(t.usdB)} billed in dollars`;
  $('kAct').textContent=gh(t.oa);$('kActS').textContent=`${t.paid} of ${t.n} marked used`;
  $('kVar').textContent=gh(dv);$('kVarS').textContent=(dv>=0?'Under budget':'Over budget')+(t.ob?` · ${Math.abs(dv/t.ob*100).toFixed(1)}%`:'');
  $('kVarC').classList.toggle('bad',dv<-.004);
  $('kIn').textContent=gh(t.ia);$('kInS').textContent=`of ${gh(t.ib)} expected`;
  const inc=S.income||0;$('kLeft').textContent=inc?gh(inc+t.ia-t.oa):'—';$('kLeftS').textContent=inc?`Income + received − spent`:'Add your income above';
  $('kLeft').className='kv'+(inc&&inc+t.ia-t.oa<0?' over':'');
- const max=Math.max(1,...CATS.map(c=>Math.max(t.cat[c.k].b,t.cat[c.k].a)));
- $('bars').innerHTML=CATS.map(c=>{const x=t.cat[c.k],o=c.flow==='out'&&x.a>x.b+.004;
-  return `<div class="bar"><span>${c.t}</span><div class="track"><b style="width:${x.b/max*100}%"></b><i class="${o?'over':''}" style="width:${x.a/max*100}%"></i></div><span class="num">${gh(x.a)} <span class="mut">of ${gh(x.b)}</span></span></div>`}).join('');
+const max=Math.max(1,...S.cats.map(c=>Math.max(t.cat[c.k].b,t.cat[c.k].a)));
+ $('bars').innerHTML=S.cats.map(c=>{const x=t.cat[c.k],o=c.flow==='out'&&x.a>x.b+.004;
+  return `<div class="bar"><span>${esc(c.t)}</span><div class="track"><b style="width:${x.b/max*100}%"></b><i class="${o?'over':''}" style="width:${x.a/max*100}%"></i></div><span class="num">${gh(x.a)} <span class="mut">of ${gh(x.b)}</span></span></div>`}).join('');
  document.querySelectorAll('[data-sub]').forEach(el=>{const x=t.cat[el.dataset.sub];el.textContent=`${gh(x.a)} of ${gh(x.b)}`});
  $('title').textContent=mLabel(S.month)}
 
@@ -279,9 +292,15 @@ L.addEventListener('change',e=>{const el=e.target;if(el.dataset.f!=='used')retur
  try{TG&&TG.HapticFeedback.selectionChanged()}catch(er){}
  i.used=el.checked;i.actual=el.checked?i.budget:null;row.querySelector('[data-f=actual]').value=v(i.actual);refreshRow(row,i);summary();save()});
 L.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.add){const c=CAT[b.dataset.add],it=mk(c.flow==='in'?'Repayment from…':c.k==='debt'?'Debt payment':'New item',c.k,c.cur,0,true);S.items.push(it);renderLedger();summary();save();
+ if(b.dataset.newsec){secDialog();return}
+ if(b.dataset.ren){secDialog(catOf(b.dataset.ren));return}
+ if(b.dataset.cdel){const c=catOf(b.dataset.cdel),n=S.items.filter(i=>i.cat===c.k).length;
+  dialog(`<h2>Remove ${esc(c.t)}?</h2><p>${n?`Its ${n} item${n>1?'s':''} will be removed too. `:''}Past months keep their totals. You can undo straight after.</p><div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Remove section</button></div>`,
+  ()=>{snap();S.cats=S.cats.filter(x=>x!==c);S.items=S.items.filter(i=>i.cat!==c.k);renderLedger();summary();save();toast(`Removed ${c.t}`,true)},'Remove section');return}
+ if(b.dataset.add){const c=catOf(b.dataset.add),it=mk(c.flow==='in'?'Repayment from…':c.k==='debt'?'Debt payment':'New item',c.k,c.cur,0,true);S.items.push(it);renderLedger();summary();save();
   const n=document.querySelector(`.row[data-id="${it.id}"] .name`);n.focus();n.select();return}
  const row=b.closest('.row');if(!row)return;const i=find(row.dataset.id);
+ if(b.dataset.f==='pause'){i.paused=!i.paused;if(i.paused){i.used=false;i.actual=null}renderLedger();summary();save();toast(i.paused?`${i.name} paused`:`${i.name} back on`);return}
  if(b.dataset.f==='del'){snap();S.items=S.items.filter(x=>x!==i);renderLedger();summary();save();toast(`Removed ${i.name}`,true)}
  if(b.dataset.f==='cur'){const r=i.cur==='USD'?1/S.rate:S.rate,k=x=>x==null?null:+(x*(r||1)).toFixed(2);i.cur=i.cur==='USD'?'GHS':'USD';i.budget=k(i.budget)??0;i.actual=k(i.actual);i.owed=k(i.owed);renderLedger();summary();save()}});
 
@@ -315,6 +334,20 @@ M.addEventListener('click',e=>{if(e.target===M||e.target.dataset.x!=null)close()
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 function dialog(html,ok,label){$('dlg').innerHTML=html;M.classList.add('open');const b=$('dlg').querySelector('[data-ok]');if(b)b.onclick=()=>{ok&&ok();close()};($('dlg').querySelector('[data-ok],[data-x]')).focus();
  if(TG){try{TG.BackButton.onClick(close);TG.BackButton.show();if(ok){mbH=()=>{ok();close()};TG.MainButton.setText(label||'Confirm');TG.MainButton.onClick(mbH);TG.MainButton.show()}}catch(e){}}}
+function secDialog(c){const ed=!!c;
+ dialog(`<h2>${ed?'Edit section':'Add a section'}</h2>
+ <label class="fl">Name<input id="sn" value="${ed?esc(c.t):''}" placeholder="For example: Transport"></label>
+ <label class="fl">Note under the name (optional)<input id="sd" value="${ed?esc(c.d||''):''}"></label>
+ ${ed?'':`<label class="opt"><input type="radio" name="sf" value="out" checked> Money out (spending)</label>
+ <label class="opt"><input type="radio" name="sf" value="in"> Money in (repayments, refunds)</label>
+ <label class="opt"><input type="radio" name="sc" value="GHS" checked> Items in GH¢</label>
+ <label class="opt"><input type="radio" name="sc" value="USD"> Items in US dollars</label>`}
+ <label class="opt"><input type="checkbox" id="so"${ed&&c.owed?' checked':''}> Track a balance owed for each item</label>
+ <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>${ed?'Save':'Add section'}</button></div>`,()=>{
+  const t=$('sn').value.trim()||'New section',d=$('sd').value.trim(),o=$('so').checked?1:0;
+  if(ed){c.t=t;c.d=d;c.owed=o}else{const q=n=>document.querySelector(`input[name=${n}]:checked`).value;S.cats.push({k:'c'+uid(),t,d,cur:q('sc'),flow:q('sf'),owed:o})}
+  renderLedger();summary();save();toast(ed?'Section updated':`Added ${t}`)},ed?'Save':'Add section');
+ setTimeout(()=>{const n=$('sn');n&&n.focus()},50)}
 const nextM=m=>{const[y,mo]=m.split('-').map(Number);return ym(new Date(y,mo,1))};
 
 $('bNew').onclick=()=>dialog(`<h2>Start ${esc(mLabel(nextM(S.month)))}?</h2><p>Actual spend and Used ticks clear for every item. Budgets and items stay.</p>
@@ -326,13 +359,13 @@ $('bNew').onclick=()=>dialog(`<h2>Start ${esc(mLabel(nextM(S.month)))}?</h2><p>A
  for(const i of S.items){if(roll&&i.owed!=null&&i.actual!=null)i.owed=Math.max(0,+(i.owed-i.actual).toFixed(2));i.actual=null;i.used=false}
  S.month=nextM(S.month);renderAll();save();toast(`${mLabel(S.month)} started`,true)},'Start new month');
 
-$('bDef').onclick=()=>dialog(`<h2>Restore default items?</h2><p>This brings back the ten starting items with sample amounts and removes items you added, including debts and repayments. Past months stay.</p>
- <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Restore</button></div>`,()=>{snap();S.items=seed();renderAll();save();toast('Default items restored',true)},'Restore default items');
+$('bDef').onclick=()=>dialog(`<h2>Restore default items?</h2><p>This brings back the five starting sections and ten starting items with sample amounts. Sections and items you added are removed. Past months stay. You can undo straight after.</p>
+ <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Restore</button></div>`,()=>{snap();S.items=seed();S.cats=dcats();renderAll();save();toast('Default items restored',true)},'Restore default items');
 
 function csv(){const q=x=>{x=x==null?'':String(x);return /[",\r\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x};
- const h=['month','item_id','name','category','flow','currency','budget_native','actual_native','budget_ghs','actual_ghs','variance_ghs','used','custom','balance_owed','rate_ghs_per_usd'];
- const rows=S.items.map(i=>{const c=CAT[i.cat],b=toG(i.budget,i.cur),a=toG(i.actual,i.cur);
-  return [S.month,i.id,i.name,c.t,c.flow==='in'?'money in':'money out',i.cur,i.budget,i.actual,b.toFixed(2),i.actual==null?'':a.toFixed(2),i.actual==null?'':(c.flow==='out'?b-a:a-b).toFixed(2),i.used,i.custom,i.owed,S.rate].map(q).join(',')});
+ const h=['month','item_id','name','category','flow','currency','budget_native','actual_native','budget_ghs','actual_ghs','variance_ghs','used','paused','balance_owed','rate_ghs_per_usd'];
+ const rows=S.items.map(i=>{const c=catOf(i.cat)||{t:'?',flow:'out'},b=toG(i.budget,i.cur),a=toG(i.actual,i.cur);
+  return [S.month,i.id,i.name,c.t,c.flow==='in'?'money in':'money out',i.cur,i.budget,i.actual,b.toFixed(2),i.actual==null?'':a.toFixed(2),i.actual==null?'':(c.flow==='out'?b-a:a-b).toFixed(2),i.used,!!i.paused,i.owed,S.rate].map(q).join(',')});
  const t=totals();rows.push('',['TOTAL out','','','','money out','GHS','','',t.ob.toFixed(2),t.oa.toFixed(2),(t.ob-t.oa).toFixed(2)].map(q).join(','),['TOTAL in','','','','money in','GHS','','',t.ib.toFixed(2),t.ia.toFixed(2),(t.ia-t.ib).toFixed(2)].map(q).join(','));
  return '﻿'+[h.join(','),...rows].join('\r\n')}
 function copyText(d,msg){const ok=()=>toast(msg||'Copied');const sel=()=>{const ta=$('ta');if(!ta)return false;ta.select();try{return document.execCommand('copy')}catch(e){return false}};
