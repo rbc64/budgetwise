@@ -639,7 +639,7 @@ function openPdf(x){const b=S.inv.biz,lines=x.lines.filter(l=>(l.d||'').trim()||
 
 
 // ---------- App updates: check for a newer published version, reload without closing Telegram ----------
-const APPV='2026-12-09.10';
+const APPV='2026-12-09.11';
 async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
 function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);
@@ -735,7 +735,7 @@ function renderInvest(){const L=S.invest||[];let now=0,put=0,skip=0;for(const x 
  const g=now-put,open=L.filter(x=>!x.closed).length;$('vNow').textContent=gh(now);$('vNowS').textContent=(open?`${open} open`:'Nothing yet')+(skip?` · ${skip} in other currencies not added`:'');$('vIn').textContent=gh(put);$('vG').textContent=(g>=0?'+':'')+gh(g);$('vG').className='kv '+(g>=0?'gain':'loss');
  const sorted=L.slice().sort((a,b)=>(a.closed?1:0)-(b.closed?1:0)||(a.mat||'9999').localeCompare(b.mat||'9999'));
  $('vlist').innerHTML=sorted.length?sorted.map(x=>{const val=valOf(x),gg=val-(+x.amt||0),pc=+x.amt?gg/x.amt*100:0,dl=x.mat?Math.round((new Date(x.mat+'T00:00')-new Date(today()+'T00:00'))/864e5):null;
-  const live=x.sym?`<div class="vt"><b>${esc(x.code||x.sym)}</b> · ${esc(x.exch||'')}${+x.qty?` · ${esc(String(+x.qty))} share${+x.qty===1?'':'s'}`:''}${x.px!=null?` · ${fm(x.px,x.pxCur||x.cur)} a share${x.pxChg!=null?` <span class="${x.pxChg>=0?'gain':'loss'}">${x.pxChg>=0?'+':''}${(+x.pxChg).toFixed(2)}% today</span>`:''}`:' · price not loaded yet'}</div>`:'';
+  const live=x.sym?`<div class="vt"><b>${esc(x.code||x.sym)}</b> · ${esc(x.exch||'')}${+x.qty?` · ${esc(String(+x.qty))} ${x.type==='Crypto'?'held':`share${+x.qty===1?'':'s'}`}`:''}${x.px!=null?` · ${fm(x.px,x.pxCur||x.cur)} ${x.type==='Crypto'?'each':'a share'}${x.pxChg!=null?` <span class="${x.pxChg>=0?'gain':'loss'}">${x.pxChg>=0?'+':''}${(+x.pxChg).toFixed(2)}% today</span>`:''}`:' · price not loaded yet'}</div>`:'';
   return `<article class="vc"${x.closed?' style="opacity:.6"':''}><div class="vt">${esc(x.type||'Investment')}${x.where?' · '+esc(x.where):''}${x.closed?' · Closed':''}</div><h3>${esc(x.name||'Investment')}</h3>${live}
   <div class="vn"><span>Now <b>${fm(val,x.cur)}</b></span><span>Put in ${fm(+x.amt||0,x.cur)}</span><span class="${gg>=0?'gain':'loss'}">${gg>=0?'+':'−'}${fm(Math.abs(gg),x.cur)}${+x.amt?` (${pc>=0?'+':''}${pc.toFixed(1)}%)`:''}</span>${x.cur!=='GHS'&&KNOWN.includes(x.cur)?`<span class="vt">≈ ${gh(toG(val,x.cur))}</span>`:''}</div>
   ${accrues(x)?`<div class="vt">Worked out from ${esc(String(+x.rate))}% a year · about ${fm(+x.amt*(+x.rate/100)/365,x.cur)} a day${x.mat?` · <b>${fm(accrued(x,x.mat),x.cur)}</b> at maturity (${fm(accrued(x,x.mat)-(+x.amt),x.cur)} interest)`:''}</div>`:''}
@@ -744,12 +744,12 @@ function renderInvest(){const L=S.invest||[];let now=0,put=0,skip=0;for(const x 
   :'<p class="iempty">No investments yet. Tap <b>Add investment</b>. For shares, search the company and the price updates by itself.</p>';
  renderHoldings()}
 // One line per company across all its buys: total shares, average cost per share, value and gain.
-function renderHoldings(){const G={};for(const x of S.invest||[]){if(x.closed||!x.sym||!(+x.qty>0))continue;const g=G[x.sym]=G[x.sym]||{name:x.pxName||x.name,code:x.code,exch:x.exch,cur:x.cur,qty:0,cost:0,px:x.px,chg:x.pxChg,lots:0};
+function renderHoldings(){const G={};for(const x of S.invest||[]){if(x.closed||!x.sym||!(+x.qty>0))continue;const g=G[x.sym]=G[x.sym]||{name:x.pxName||x.name,code:x.code,exch:x.exch,cur:x.cur,qty:0,cost:0,px:x.px,chg:x.pxChg,lots:0,coin:x.type==='Crypto'};
   g.qty+=+x.qty;g.cost+=+x.amt||0;g.lots++;if(x.px!=null){g.px=x.px;g.chg=x.pxChg}}
  const L=Object.values(G);$('vlistH').textContent=L.length?'Each purchase':'';
  $('vhold').innerHTML=L.length?`<h2 style="font-size:20px;margin:6px 0 8px">Your holdings</h2><div class="hold">${L.map(g=>{const avg=g.qty?g.cost/g.qty:0,val=g.px!=null?g.qty*g.px:null,gain=val!=null?val-g.cost:null,pc=g.cost&&gain!=null?gain/g.cost*100:null;
   return `<div class="hd"><h3>${esc(g.code||'')}<span>${esc(g.name||'')} · ${esc(g.exch||'')}${g.lots>1?` · ${g.lots} buys`:''}</span></h3><div class="hg">
-   <div><small>Shares</small><b>${esc(String(+g.qty.toFixed(4)))}</b></div><div><small>Average price paid</small><b>${fm(avg,g.cur)}</b></div><div><small>Price now</small><b>${g.px!=null?fm(g.px,g.cur):'—'}</b></div>
+   <div><small>${g.coin?'Held':'Shares'}</small><b>${esc(String(+g.qty.toFixed(4)))}</b></div><div><small>${g.coin?'Average cost':'Average price paid'}</small><b>${fm(avg,g.cur)}</b></div><div><small>Price now</small><b>${g.px!=null?fm(g.px,g.cur):'—'}</b></div>
    <div><small>Total paid</small><b>${fm(g.cost,g.cur)}</b></div><div><small>Value now</small><b>${val!=null?fm(val,g.cur):'—'}</b></div>
    <div><small>Gain or loss</small><b class="${gain==null?'':gain>=0?'gain':'loss'}">${gain==null?'—':`${gain>=0?'+':'−'}${fm(Math.abs(gain),g.cur)}${pc!=null?` (${pc>=0?'+':''}${pc.toFixed(1)}%)`:''}`}</b></div></div>
    ${g.px!=null&&avg?`<div class="vt">The price is ${g.px>=avg?`${fm(g.px-avg,g.cur)} above`:`${fm(avg-g.px,g.cur)} below`} your average${g.chg!=null?` · ${(+g.chg>=0?'+':'')+(+g.chg).toFixed(2)}% today`:''}</div>`:''}</div>`}).join('')}</div>`:''}
@@ -757,9 +757,9 @@ function investDialog(x){const ed=!!x;x=x||{name:'',type:'Stocks',where:'',cur:'
  const curOpt=c=>`<option value="GHS"${c==='GHS'?' selected':''}>GH¢ cedis</option><option value="USD"${c==='USD'?' selected':''}>US dollars</option><option value="NGN"${c==='NGN'?' selected':''}>Naira</option>`;
  dialog(`<h2>${ed?'Edit investment':'Add investment'}</h2>
  <label class="fl">Type<select id="vty">${VT.map(t=>`<option${x.type===t?' selected':''}>${t}</option>`).join('')}</select></label>
- <div id="vStock"><label class="fl">Search the company<input id="vq" placeholder="For example: Dangote, Nvidia, MTN Ghana" autocomplete="off"></label>
+ <div id="vStock"><label class="fl" id="vqL">Search the company<input id="vq" placeholder="For example: Dangote, Nvidia, MTN Ghana" autocomplete="off"></label>
   <div class="vres" id="vres"></div><p class="note" id="vsel" style="margin:0 0 10px"></p>
-  <label class="fl">Number of shares<input id="vqty" inputmode="decimal" value="${esc(v(x.qty))}"></label></div>
+  <label class="fl" id="vqtyL">Number of shares<input id="vqty" inputmode="decimal" value="${esc(v(x.qty))}"></label></div>
  <label class="fl">Name<input id="vn" value="${esc(x.name)}" placeholder="For example: 91-day T-bill"></label>
  <label class="fl">Where it is held (optional)<input id="vw" value="${esc(x.where||'')}" placeholder="For example: CalBank, Bamboo, Meristem"></label>
  <label class="fl">Currency<select id="vc">${curOpt(x.cur)}</select></label>
@@ -771,13 +771,14 @@ function investDialog(x){const ed=!!x;x=x||{name:'',type:'Stocks',where:'',cur:'
  <label class="fl">Date bought<input id="vs" type="date" value="${esc(x.start||'')}"></label>
  ${ed?`<label class="opt"><input type="checkbox" id="vcl"${x.closed?' checked':''}> Closed (cashed out or sold)</label>`:''}
  <div class="btns">${ed?'<button class="btn dz" id="vdel">Delete</button>':''}<button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>${ed?'Save':'Add'}</button></div>`,()=>{
-  const isStock=$('vty').value==='Stocks'&&pick;
+  const isStock=($('vty').value==='Stocks'||$('vty').value==='Crypto')&&pick;
   const o={name:$('vn').value.trim()||(pick&&pick.name)||'Investment',type:$('vty').value,where:$('vw').value.trim(),cur:$('vc').value,amt:num($('va').value),start:$('vs').value,
    value:isStock?null:num($('vv').value),rate:isStock?null:num($('vr').value),mat:isStock?'':$('vm').value,
    sym:isStock?pick.key:null,code:isStock?pick.code:null,exch:isStock?pick.exch:null,qty:isStock?num($('vqty').value):null};
   if(isStock&&pick.px!=null){o.px=pick.px;o.pxCur=pick.cur;o.pxChg=pick.change;o.pxAt=Date.now();o.pxName=pick.name}
   if(ed){o.closed=$('vcl').checked;Object.assign(x,o)}else S.invest.push({id:uid(),...o,closed:false});renderInvest();renderCash();save();toast(ed?'Saved':'Investment added');if(isStock)refreshQuotes()},ed?'Save':'Add');
- const showType=()=>{const st=$('vty').value==='Stocks';$('vStock').hidden=!st;$('vManual').hidden=st};showType();$('vty').onchange=showType;
+ const showType=()=>{const ty=$('vty').value,st=ty==='Stocks'||ty==='Crypto';$('vStock').hidden=!st;$('vManual').hidden=st;
+  $('vqL').firstChild.textContent=ty==='Crypto'?'Search the coin':'Search the company';$('vqtyL').firstChild.textContent=ty==='Crypto'?'Amount of coins held':'Number of shares';$('vq').placeholder=ty==='Crypto'?'For example: Bitcoin, Ethereum':'For example: Dangote, Nvidia'};showType();$('vty').onchange=showType;
  const showPick=()=>{$('vsel').innerHTML=pick?`Chosen: <b>${esc(pick.name)}</b> (${esc(pick.code)}) · ${esc(pick.exch||'')}${pick.px!=null?` · ${fm(pick.px,pick.cur)} a share`:''}`:'Search, then tap the right company.'};showPick();
  $('vq').oninput=e=>{clearTimeout(tq);const q=e.target.value.trim();if(q.length<2){$('vres').innerHTML='';return}$('vres').innerHTML='<p class="note">Searching…</p>';
   tq=setTimeout(async()=>{try{const j=await fetch(WK+'/search?q='+encodeURIComponent(q)).then(r=>r.json());const R=j.results||[];

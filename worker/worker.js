@@ -103,7 +103,7 @@ export default {
             const r = await fetch(`https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=10&newsCount=0`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
             const j = await r.json();
             return (j.quotes || []).filter(x => x.symbol && ['EQUITY', 'ETF', 'MUTUALFUND', 'CRYPTOCURRENCY'].includes(x.quoteType)).slice(0, 10)
-              .map(s => ({ key: 'y:' + s.symbol, code: s.symbol, name: s.longname || s.shortname || s.symbol, exch: s.exchDisp || s.exchange || 'Global' }));
+              .map(s => ({ key: 'y:' + s.symbol, code: s.symbol, name: s.longname || s.shortname || s.symbol, exch: s.quoteType === 'CRYPTOCURRENCY' ? 'Crypto' : (s.exchDisp || s.exchange || 'Global') }));
           } catch (e) { return []; }
         };
         const [ng, gh, gl] = await Promise.all([tvSearch('NSENG', 'Nigerian Exchange (NGX)'), tvSearch('GSE', 'Ghana Stock Exchange'), ySearch()]);
