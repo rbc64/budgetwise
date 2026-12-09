@@ -32,12 +32,27 @@ const tg = (env, method, body) => fetch(`https://api.telegram.org/bot${env.BOT_T
   body instanceof FormData ? { method: 'POST', body } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   .then(r => r.json());
 
-const money = (n, c) => (c === 'USD' ? '$' : 'GH¢ ') + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n, c) => (Number(n) < 0 ? '−' : '') + (c === 'USD' ? '$' : c === 'NGN' ? '₦' : 'GH¢ ') + Math.abs(Number(n || 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ymd = d => d.toISOString().slice(0, 10);
 const addDays = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return ymd(d); };
 const nice = s => new Date(s + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 // Build the reminder text for one user on one day. Returns '' when nothing is due.
+export function recap(rec) {
+  const s = rec && rec.sum;
+  if (!s || rec.recap === false) return '';
+  const m = new Date((s.month || '2026-01') + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const g = n => money(n, 'GHS'), d = (s.bud || 0) - (s.act || 0);
+  const L = [`Budget Wise: your ${m} recap`, '',
+    `Spent ${g(s.act)} of ${g(s.bud)} budgeted (${d >= 0 ? g(d) + ' under' : g(-d) + ' over'})`,
+    `Money in: ${g(s.in)}`,
+    `Owed to you: ${g(s.owed)} · You owe: ${g(s.iowe)}`,
+    `Cash position: ${g(s.cp)}`];
+  if (s.inv) L.push(`Investments: ${g(s.inv)} · Overall total: ${g((s.cp || 0) + s.inv)}`);
+  L.push('', 'Open Budget Wise and tap Start new month when you are ready.');
+  return L.join('\n');
+}
+
 export function digest(rec, todayStr) {
   if (!rec || rec.on === false) return '';
   const lead = Math.max(0, Math.min(14, Number(rec.days ?? 2)));
@@ -77,6 +92,60 @@ export function digest(rec, todayStr) {
 }
 
 const openBtn = env => ({ inline_keyboard: [[{ text: 'Open Budget Wise', web_app: { url: env.APP_URL || APP } }]] });
+
+async function quotes(syms) {
+  const quotes = {};
+  const tv = syms.filter(s => s.startsWith('tv:')).map(s => s.slice(3).toUpperCase());
+  if (tv.length) {
+    try {
+      const r = await fetch('https://scanner.tradingview.com/global/scan', { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' },
+        body: JSON.stringify({ symbols: { tickers: tv }, columns: ['close', 'currency', 'description', 'change'] }) });
+      const j = await r.json();
+      for (const row of j.data || []) { const [p, c, d, ch] = row.d; if (p != null) quotes['tv:' + row.s] = { price: p, cur: c, name: d, change: ch, src: 'TradingView' }; }
+    } catch (e) {}
+  }
+  for (const s of syms.filter(s => s.startsWith('y:') || (s.startsWith('tv:') && !quotes[s.toUpperCase().replace(/^TV:/, 'tv:')]))) {
+    let ysym = s.startsWith('y:') ? s.slice(2) : null;
+    if (!ysym) continue;
+    try {
+      const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ysym)}?range=1d&interval=1d`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+      const m = (await r.json()).chart.result[0].meta, pc = m.chartPreviousClose || m.previousClose;
+      quotes[s] = { price: m.regularMarketPrice, cur: m.currency, name: m.longName || m.shortName || ysym, change: pc ? (m.regularMarketPrice / pc - 1) * 100 : null, src: 'Yahoo Finance' };
+    } catch (e) {}
+  }
+  const out = {};
+  for (const s of syms) { const k = s.startsWith('tv:') ? 'tv:' + s.slice(3).toUpperCase() : s; if (quotes[k]) out[s] = quotes[k]; }
+  return out;
+}
+
+// Price alerts: fire once when a price crosses the level, re-arm when it moves back.
+async function checkAlerts(env) {
+  const recs = [];
+  let cursor;
+  do { const page = await env.BW.list({ prefix: 'u:', cursor });
+    for (const k of page.keys) { const r = JSON.parse((await env.BW.get(k.name)) || 'null'); if (r && (r.alerts || []).length) recs.push(r); }
+    cursor = page.list_complete ? undefined : page.cursor; } while (cursor);
+  if (!recs.length) return;
+  const syms = [...new Set(recs.flatMap(r => r.alerts.map(a => a.sym)))];
+  const q = await quotes(syms);
+  for (const r of recs) {
+    const fk = 'af:' + r.chat, fired = JSON.parse((await env.BW.get(fk)) || '{}');
+    let changed = false;
+    for (const a of r.alerts) {
+      const p = q[a.sym] && q[a.sym].price; if (p == null) continue;
+      for (const [side, lvl] of [['above', a.above], ['below', a.below]]) {
+        if (lvl == null || lvl === '') continue;
+        const key = `${a.sym}|${side}|${lvl}`, hit = side === 'above' ? p >= lvl : p <= lvl;
+        if (hit && !fired[key]) {
+          fired[key] = 1; changed = true;
+          const cur = q[a.sym].cur, fmt = n => (cur === 'NGN' ? '₦' : cur === 'USD' ? '$' : cur === 'GHS' ? 'GH¢ ' : cur + ' ') + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+          await tg(env, 'sendMessage', { chat_id: r.chat, text: `Price alert: ${a.name || a.sym} is ${fmt(p)}, ${side} your ${fmt(lvl)} level.`, reply_markup: openBtn(env) });
+        } else if (!hit && fired[key]) { delete fired[key]; changed = true; }
+      }
+    }
+    if (changed) await env.BW.put(fk, JSON.stringify(fired));
+  }
+}
 
 export default {
   async fetch(req, env) {
@@ -119,28 +188,7 @@ export default {
         const cache = caches.default, key = new Request('https://quote.cache/' + encodeURIComponent(syms.slice().sort().join(',')));
         const hit = await cache.match(key);
         if (hit) return new Response(hit.body, { headers: { 'Content-Type': 'application/json', ...CORS } });
-        const quotes = {};
-        const tv = syms.filter(s => s.startsWith('tv:')).map(s => s.slice(3).toUpperCase());
-        if (tv.length) {
-          try {
-            const r = await fetch('https://scanner.tradingview.com/global/scan', { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' },
-              body: JSON.stringify({ symbols: { tickers: tv }, columns: ['close', 'currency', 'description', 'change'] }) });
-            const j = await r.json();
-            for (const row of j.data || []) { const [p, c, d, ch] = row.d; if (p != null) quotes['tv:' + row.s] = { price: p, cur: c, name: d, change: ch, src: 'TradingView' }; }
-          } catch (e) {}
-        }
-        for (const s of syms.filter(s => s.startsWith('y:') || (s.startsWith('tv:') && !quotes[s.toUpperCase().replace(/^TV:/, 'tv:')]))) {
-          let ysym = s.startsWith('y:') ? s.slice(2) : null;
-          if (!ysym) continue;
-          try {
-            const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ysym)}?range=1d&interval=1d`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-            const m = (await r.json()).chart.result[0].meta, pc = m.chartPreviousClose || m.previousClose;
-            quotes[s] = { price: m.regularMarketPrice, cur: m.currency, name: m.longName || m.shortName || ysym, change: pc ? (m.regularMarketPrice / pc - 1) * 100 : null, src: 'Yahoo Finance' };
-          } catch (e) {}
-        }
-        // Return under the exact keys the app asked for (tv keys are upper-cased after the prefix).
-        const out = {};
-        for (const s of syms) { const k = s.startsWith('tv:') ? 'tv:' + s.slice(3).toUpperCase() : s; if (quotes[k]) out[s] = quotes[k]; }
+        const out = await quotes(syms);
         const res = new Response(JSON.stringify({ quotes: out, at: Date.now() }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=300', ...CORS } });
         await cache.put(key, res.clone());
         return res;
@@ -198,7 +246,7 @@ export default {
         if (!u) return json({ error: 'not signed in' }, 401);
         if (url.pathname === '/sync') {
           const d = body.data || {};
-          const rec = { chat: u.id, on: d.on !== false, days: d.days, month: d.month, bills: (d.bills || []).slice(0, 300), owed: (d.owed || []).slice(0, 300), iowe: (d.iowe || []).slice(0, 300), mat: (d.mat || []).slice(0, 300), inv: (d.inv || []).slice(0, 300), at: Date.now() };
+          const rec = { chat: u.id, on: d.on !== false, days: d.days, month: d.month, bills: (d.bills || []).slice(0, 300), owed: (d.owed || []).slice(0, 300), iowe: (d.iowe || []).slice(0, 300), mat: (d.mat || []).slice(0, 300), alerts: (d.alerts || []).slice(0, 50), sum: d.sum || null, recap: d.recap !== false, inv: (d.inv || []).slice(0, 300), at: Date.now() };
           await env.BW.put('u:' + u.id, JSON.stringify(rec));
           return json({ ok: true });
         }
@@ -213,14 +261,16 @@ export default {
     }
   },
 
-  async scheduled(_evt, env, ctx) {
-    const today = ymd(new Date());
+  async scheduled(evt, env, ctx) {
+    if (evt && evt.cron && evt.cron !== '0 7 * * *') { await checkAlerts(env); return; }
+    const today = ymd(new Date()), first = today.endsWith('-01');
     let cursor;
     do {
       const page = await env.BW.list({ prefix: 'u:', cursor });
       for (const k of page.keys) {
         const rec = JSON.parse((await env.BW.get(k.name)) || 'null');
-        const text = digest(rec, today);
+        let text = digest(rec, today);
+        if (first) { const rc = recap(rec); if (rc) text = text ? rc + '\n\n' + text.replace('Budget Wise reminders', 'Also coming up') : rc; }
         if (text) ctx.waitUntil(tg(env, 'sendMessage', { chat_id: rec.chat, text, reply_markup: openBtn(env) }));
       }
       cursor = page.list_complete ? undefined : page.cursor;

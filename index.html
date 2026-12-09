@@ -178,6 +178,7 @@ th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mut
     <div class="remcard"><h3>Reminders in Telegram</h3><p style="margin:0">Budget Wise messages you before a bill or a debt you owe is due, when someone promised to pay you, and when an invoice falls due. Set a due day on each bill with <b>Set due day</b>.</p>
       <div class="row2"><label class="opt" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="remOn" style="width:20px;height:20px;accent-color:var(--teal)"> Send me reminders</label>
       <label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)">Remind me<select id="remDays"><option value="0">on the day</option><option value="1">1 day before</option><option value="2">2 days before</option><option value="3">3 days before</option><option value="5">5 days before</option><option value="7">a week before</option></select></label></div>
+      <label class="opt" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="recapOn" style="width:20px;height:20px;accent-color:var(--teal)"> Send me a monthly recap on the 1st</label>
       <div class="btns"><button class="btn" id="remTest">Send a test reminder</button></div><p class="note" id="remSt"></p></div>
     <div class="remcard"><h3>App lock</h3><p style="margin:0">Ask for a 4-digit PIN when Budget Wise opens, and again after 2 minutes away.</p>
       <div class="btns" style="margin-top:10px"><button class="btn" id="pinSet">Set a PIN</button><button class="btn" id="pinOff" hidden>Turn off</button></div>
@@ -244,6 +245,9 @@ body:not([data-tab=budget]) .fab{display:none}
 </section>
 <style>
 .cp-hero{border-radius:14px;padding:20px;background:var(--c3);color:var(--onc);display:grid;gap:4px;margin:20px 0}
+.cp-all{background:var(--c6);margin-top:-8px}.cp-hero.cp-all.neg{background:var(--over)}
+.mixbar{display:flex;height:22px;border-radius:11px;overflow:hidden;background:var(--panel);margin:8px 0 12px}.mixbar i{display:block;height:100%}
+.mixl{display:grid;gap:6px}.mixl div{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:15px}.mixl b{display:block;width:14px;height:14px;border-radius:4px}.mixl span:last-child{color:var(--mut);min-width:48px;text-align:right}
 .cp-hero h3{margin:0;font-size:14px;font-weight:500;opacity:.9}.cp-hero .big{font-size:clamp(32px,8vw,48px);font-weight:700;line-height:1.1;white-space:nowrap}.cp-hero.neg{background:var(--over)}
 .cp-eq{display:grid;gap:6px;font-size:15px;max-width:520px}.cp-eq div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--rule)}.cp-eq span:last-child{white-space:nowrap;font-weight:600}
 .cp-eq .gt{border-bottom:0;border-top:2px solid var(--ink);font-size:18px;font-weight:700}
@@ -264,11 +268,15 @@ body:not([data-tab=budget]) .fab{display:none}
 <section class="band pc">
   <div class="ih"><div><h1>Cash position</h1><p class="mut">Cash only: what you hold, plus what people owe you, minus what you owe. Investments and equipment are left out.</p></div><button class="btn pri" id="aNew">+ Add account</button></div>
   <div class="cp-hero" id="cpHero"><h3>If everything were settled today</h3><div class="big" id="cpBig"></div><div id="cpSub"></div></div>
+  <div class="cp-hero cp-all" id="allHero"><h3>Overall total, with your investments</h3><div class="big" id="allBig"></div><div id="allSub"></div></div>
   <div class="cp-eq" id="cpEq"></div>
   <label class="opt" style="display:flex;gap:10px;align-items:center;min-height:44px;margin-top:8px;font-size:15px"><input type="checkbox" id="cpInvChk" style="width:20px;height:20px;accent-color:var(--c3)"> Count unpaid invoices as money owed to me</label>
   <h2 style="font-size:22px;margin:24px 0 6px">Where your cash is</h2>
   <p class="note" style="margin:0 0 6px">Update these whenever you check your MoMo, bank or wallet. Dollar and naira balances are converted at today’s rate.</p>
   <div id="accs"></div>
+  <h2 style="font-size:22px;margin:28px 0 6px">How your money is split</h2><div id="mix"></div>
+  <h2 style="font-size:22px;margin:28px 0 6px">Over time</h2><p class="note" id="wNote" style="margin:0 0 6px"></p><div class="fig" id="wChart"></div>
+  <p class="lgd"><span style="background:var(--c3)"></span>Cash position <span style="background:var(--c6)"></span>Overall total</p>
   <h2 style="font-size:22px;margin:28px 0 6px">Past months</h2><div id="cpHist"></div>
 </section>
 <section class="band pv">
@@ -696,7 +704,7 @@ $('lForgot').onclick=async()=>{if(!INIT()){toast('Open Budget Wise in Telegram t
    if(r.ok){S.lock=null;save();hideLock();$('lock').style.zIndex='';renderPin();newPin()}else{$('lock').style.zIndex='';toast(j.error||'That code is not right')}}catch(e){$('lock').style.zIndex='';toast('Could not check the code')}},'Reset PIN');
  const back=()=>{if(!unlocked)$('lock').style.zIndex=''};M.addEventListener('click',back,{once:true})};
 // ---------- App updates: check for a newer published version, reload without closing Telegram ----------
-const APPV='2026-12-09.12';
+const APPV='2026-12-09.13';
 async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
 function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);
@@ -718,16 +726,19 @@ function remPayload(){const r=S.rem||{},bills=[],owed=[],inv=[];
  for(const x of S.owed){const[,k]=oStat(x);if(k==='paid'||x.off||!x.due)continue;owed.push({n:x.who||'Someone',a:+balOf(x).toFixed(2),c:x.cur,due:x.due})}
  const iowe=[];for(const x of S.iowe||[]){const[,k]=oStat(x);if(k==='paid'||x.off||!x.due)continue;iowe.push({n:x.who||'Someone',a:+balOf(x).toFixed(2),c:x.cur,due:x.due})}
  for(const x of S.inv.list){if(x.status!=='sent'||!x.due)continue;inv.push({no:x.no,cl:x.client,a:+invTot(x).total.toFixed(2),c:x.cur,due:x.due})}
+ const alerts=Object.entries(S.alerts||{}).filter(([k])=>(S.invest||[]).some(x=>x.sym===k&&!x.closed)).map(([sym,a])=>({sym,name:a.name,above:a.above,below:a.below}));
+ const t=totals(),cpv=cashPos(),sum={month:S.month,bud:Math.round(t.ob),act:Math.round(t.oa),in:Math.round(t.ia),owed:Math.round(cpv.ow),iowe:Math.round(cpv.io),cp:Math.round(cpv.pos),inv:Math.round(invTotal())};
  const mat=(S.invest||[]).filter(x=>x.mat&&!x.closed).map(x=>({n:x.name||'Investment',a:+(+x.value||+x.amt||0).toFixed(2),c:x.cur,due:x.mat}));
- return{on:r.on!==false,days:+r.days||0,month:S.month,bills,owed,iowe,inv,mat}}
+ return{on:r.on!==false,days:+r.days||0,month:S.month,bills,owed,iowe,inv,mat,alerts,sum,recap:r.recap!==false}}
 let tRem,remBusy=false;
 function syncRem(force){if(!INIT())return;clearTimeout(tRem);tRem=setTimeout(async()=>{const data=remPayload(),sig=JSON.stringify(data);
  let last='';try{last=localStorage.getItem('bw-remsig')||''}catch(e){}if(!force&&sig===last)return;
  try{const r=await fetch(WK+'/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({init:INIT(),data})});const j=await r.json().catch(()=>({}));
   if(r.ok){try{localStorage.setItem('bw-remsig',sig)}catch(e){}$('remSt').textContent=`Reminders up to date: ${data.bills.length} bill${data.bills.length===1?'':'s'} with due days, ${data.owed.length} promised payment${data.owed.length===1?'':'s'}, ${data.iowe.length} debt${data.iowe.length===1?'':'s'} you owe, ${data.inv.length} invoice${data.inv.length===1?'':'s'}.`}
   else $('remSt').textContent='Reminder server: '+(j.error||('error '+r.status))}catch(e){$('remSt').textContent='Could not reach the reminder server right now.'}},force?0:2500)}
-function renderRem(){const r=S.rem||{};$('remOn').checked=r.on!==false;$('remDays').value=String(r.days??2);if(!INIT())$('remSt').textContent='Reminders work when you open Budget Wise inside Telegram.'}
+function renderRem(){const r=S.rem||{};$('remOn').checked=r.on!==false;$('recapOn').checked=r.recap!==false;$('remDays').value=String(r.days??2);if(!INIT())$('remSt').textContent='Reminders work when you open Budget Wise inside Telegram.'}
 $('remOn').onchange=e=>{S.rem.on=e.target.checked;save();syncRem(true)};
+$('recapOn').onchange=e=>{S.rem.recap=e.target.checked;save();syncRem(true)};
 $('remDays').onchange=e=>{S.rem.days=+e.target.value;save();syncRem(true)};
 $('remTest').onclick=async()=>{if(!INIT()){toast('Open Budget Wise inside Telegram to test reminders');return}
  syncRem(true);await new Promise(r=>setTimeout(r,1200));
@@ -753,7 +764,7 @@ function rcDialog(o,caption,after){if(!INIT()){toast('Receipt photos work when y
 // ---------- Cash position ----------
 function cashPos(){const have=(S.cash||[]).reduce((a,x)=>a+toG(+x.bal||0,x.cur),0),ow=sumList(S.owed).out,io=sumList(S.iowe).out;
  let inv=0;if(S.cpInv!==false)for(const x of S.inv.list)if(x.status==='sent')inv+=toG(invTot(x).total,x.cur);return{have,ow,io,inv,pos:have+ow+inv-io}}
-function renderCash(){const c=cashPos();$('cpBig').textContent=gh(c.pos);$('cpHero').classList.toggle('neg',c.pos<0);
+function renderCash(){if(typeof renderWorth==='function')renderWorth();const c=cashPos();$('cpBig').textContent=gh(c.pos);$('cpHero').classList.toggle('neg',c.pos<0);
  $('cpSub').textContent=c.pos<0?'You owe more than you have and are owed.':'What you would have left after collecting and paying every debt.';
  $('cpInvChk').checked=S.cpInv!==false;
  $('cpEq').innerHTML=`<div><span>Cash you have</span><span>${gh(c.have)}</span></div><div><span>+ Owed to you</span><span>${gh(c.ow)}</span></div>${S.cpInv!==false?`<div><span>+ Unpaid invoices</span><span>${gh(c.inv)}</span></div>`:''}<div><span>− You owe</span><span>${gh(c.io)}</span></div><div class="gt"><span>Cash position</span><span>${gh(c.pos)}</span></div>`;
@@ -801,7 +812,7 @@ function renderInvest(){const L=S.invest||[];let now=0,put=0,skip=0;for(const x 
   :'<p class="iempty">No investments yet. Tap <b>Add investment</b>. For shares, search the company and the price updates by itself.</p>';
  renderHoldings()}
 // One line per company across all its buys: total shares, average cost per share, value and gain.
-function renderHoldings(){const G={};for(const x of S.invest||[]){if(x.closed||!x.sym||!(+x.qty>0))continue;const g=G[x.sym]=G[x.sym]||{name:x.pxName||x.name,code:x.code,exch:x.exch,cur:x.cur,qty:0,cost:0,px:x.px,chg:x.pxChg,lots:0,coin:x.type==='Crypto'};
+function renderHoldings(){const G={};for(const x of S.invest||[]){if(x.closed||!x.sym||!(+x.qty>0))continue;const g=G[x.sym]=G[x.sym]||{key:x.sym,name:x.pxName||x.name,code:x.code,exch:x.exch,cur:x.cur,qty:0,cost:0,px:x.px,chg:x.pxChg,lots:0,coin:x.type==='Crypto'};
   g.qty+=+x.qty;g.cost+=+x.amt||0;g.lots++;if(x.px!=null){g.px=x.px;g.chg=x.pxChg}}
  const L=Object.values(G);$('vlistH').textContent=L.length?'Each purchase':'';
  $('vhold').innerHTML=L.length?`<h2 style="font-size:20px;margin:6px 0 8px">Your holdings</h2><div class="hold">${L.map(g=>{const avg=g.qty?g.cost/g.qty:0,val=g.px!=null?g.qty*g.px:null,gain=val!=null?val-g.cost:null,pc=g.cost&&gain!=null?gain/g.cost*100:null;
@@ -809,6 +820,7 @@ function renderHoldings(){const G={};for(const x of S.invest||[]){if(x.closed||!
    <div><small>${g.coin?'Held':'Shares'}</small><b>${esc(String(+g.qty.toFixed(4)))}</b></div><div><small>${g.coin?'Average cost':'Average price paid'}</small><b>${fm(avg,g.cur)}</b></div><div><small>Price now</small><b>${g.px!=null?fm(g.px,g.cur):'—'}</b></div>
    <div><small>Total paid</small><b>${fm(g.cost,g.cur)}</b></div><div><small>Value now</small><b>${val!=null?fm(val,g.cur):'—'}</b></div>
    <div><small>Gain or loss</small><b class="${gain==null?'':gain>=0?'gain':'loss'}">${gain==null?'—':`${gain>=0?'+':'−'}${fm(Math.abs(gain),g.cur)}${pc!=null?` (${pc>=0?'+':''}${pc.toFixed(1)}%)`:''}`}</b></div></div>
+   <div class="btns" style="gap:8px"><button class="btn" style="height:40px;font-size:14px" data-alert="${esc(g.key)}">${S.alerts&&S.alerts[g.key]?'Alert: '+[S.alerts[g.key].above!=null?'above '+fm(S.alerts[g.key].above,g.cur):'',S.alerts[g.key].below!=null?'below '+fm(S.alerts[g.key].below,g.cur):''].filter(Boolean).join(', '):'Set a price alert'}</button></div>
    ${g.px!=null&&avg?`<div class="vt">The price is ${g.px>=avg?`${fm(g.px-avg,g.cur)} above`:`${fm(avg-g.px,g.cur)} below`} your average${g.chg!=null?` · ${(+g.chg>=0?'+':'')+(+g.chg).toFixed(2)}% today`:''}</div>`:''}</div>`}).join('')}</div>`:''}
 function investDialog(x){const ed=!!x;x=x||{name:'',type:'Stocks',where:'',cur:'GHS',amt:null,value:null,start:today(),mat:'',rate:null,notes:''};let pick=x.sym?{key:x.sym,code:x.code,name:x.pxName||x.name,exch:x.exch}:null,tq;
  const curOpt=c=>`<option value="GHS"${c==='GHS'?' selected':''}>GH¢ cedis</option><option value="USD"${c==='USD'?' selected':''}>US dollars</option><option value="NGN"${c==='NGN'?' selected':''}>Naira</option>`;
@@ -847,9 +859,43 @@ function investDialog(x){const ed=!!x;x=x||{name:'',type:'Stocks',where:'',cur:'
 $('vNew').onclick=()=>investDialog();
 $('vRef').onclick=()=>refreshQuotes(true);
 setInterval(()=>{if(document.body.dataset.tab==='invest'&&!document.hidden)refreshQuotes()},300000);
+$('vhold').addEventListener('click',e=>{const b=e.target.closest('[data-alert]');if(!b)return;const x=(S.invest||[]).find(y=>y.sym===b.dataset.alert);if(x)alertDialog(x.sym,x.pxName||x.name,x.cur)});
 $('vlist').addEventListener('click',e=>{const a=e.target.closest('[data-vedit]'),b=e.target.closest('[data-vval]');
  if(a)investDialog(S.invest.find(x=>x.id===a.dataset.vedit));
  if(b){const x=S.invest.find(y=>y.id===b.dataset.vval);dialog(`<h2>Value of ${esc(x.name)} today</h2><label class="fl">Value now<input id="vv2" inputmode="decimal" value="${esc(v(x.value??x.amt))}"></label><div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Save</button></div>`,()=>{x.value=num($('vv2').value);x.valAt=today();renderInvest();save();toast('Value updated')},'Save');setTimeout(()=>{const i=$('vv2');i&&i.select()},50)}});
+
+// ---------- Overall total, trend and mix ----------
+const invTotal=()=>{let n=0;for(const x of S.invest||[])if(!x.closed&&KNOWN.includes(x.cur||'GHS'))n+=toG(valOf(x),x.cur);return n};
+const MIXG=[['Cash in accounts','c3'],['Owed to you','c1'],['Stocks','c6'],['Crypto','c4'],['T-bills, deposits and bonds','c0'],['Savings and funds','c5'],['Other investments','c7']];
+const mixOf=t=>t==='Stocks'?2:t==='Crypto'?3:['Treasury bill','Fixed deposit','Bond'].includes(t)?4:['Money market fund','Savings plan','Mutual fund'].includes(t)?5:6;
+function renderWorth(){const c=cashPos(),inv=invTotal(),all=c.pos+inv;
+ $('allBig').textContent=gh(all);$('allHero').classList.toggle('neg',all<0);$('allSub').textContent=`Cash position ${gh(c.pos)} + investments ${gh(inv)}`;
+ const v=[Math.max(0,c.have),Math.max(0,c.ow+(S.cpInv!==false?c.inv:0)),0,0,0,0,0];for(const x of S.invest||[])if(!x.closed&&KNOWN.includes(x.cur||'GHS'))v[mixOf(x.type)]+=Math.max(0,toG(valOf(x),x.cur));
+ const tot=v.reduce((a,b)=>a+b,0);
+ $('mix').innerHTML=tot?`<div class="mixbar" role="img" aria-label="How your money is split">${v.map((n,i)=>n?`<i style="width:${n/tot*100}%;background:var(--${MIXG[i][1]})"></i>`:'').join('')}</div>
+  <div class="mixl">${v.map((n,i)=>n?`<div><b style="background:var(--${MIXG[i][1]})"></b><span>${MIXG[i][0]}</span><span>${gh(n)}</span><span>${(n/tot*100).toFixed(0)}%</span></div>`:'').join('')}</div>
+  ${c.io?`<p class="note">Not shown: ${gh(c.io)} you owe, which is taken off in the totals above.</p>`:''}`:'<p class="mut" style="font-size:14px">Add your accounts and investments to see the split.</p>';
+ // one point a day, once real data has loaded
+ if(ready||!CS){const d=today(),L=S.wlog=S.wlog||[],last=L[L.length-1],pt={d,c:+c.pos.toFixed(2),i:+inv.toFixed(2)};
+  if(!last||last.d!==d){L.push(pt);if(L.length>400)L.splice(0,L.length-400);setTimeout(save,0)}else if(Math.abs(last.c-pt.c)>.5||Math.abs(last.i-pt.i)>.5){Object.assign(last,pt);setTimeout(save,0)}}
+ drawWorth()}
+function drawWorth(){const el=$('wChart');if(!el)return;const L=(S.wlog||[]).slice(-120);$('wNote').textContent=L.length<2?'A point is saved each day you open the app, so this fills in over the coming days.':`${L.length} days, from ${dLabel(L[0].d)}`;
+ const W=el.clientWidth||340,H=el.clientHeight||230,pl=10,pr=10,pt=16,pb=28;if(!L.length){el.innerHTML='';return}
+ const ys=L.flatMap(p=>[p.c,p.c+p.i]),mn=Math.min(0,...ys),mx=Math.max(1,...ys),X=i=>pl+(L.length<2?(W-pl-pr)/2:i*(W-pl-pr)/(L.length-1)),Y=v=>pt+(H-pt-pb)*(1-(v-mn)/((mx-mn)||1));
+ const line=(f,col)=>`<polyline fill="none" stroke="var(--${col})" stroke-width="2.5" stroke-linejoin="round" points="${L.map((p,i)=>X(i).toFixed(1)+','+Y(f(p)).toFixed(1)).join(' ')}"/>`+(L.length<2?`<circle cx="${X(0)}" cy="${Y(f(L[0]))}" r="4" fill="var(--${col})"/>`:'');
+ const k=n=>(n<0?'−':'')+(Math.abs(n)>=1000?(Math.abs(n)/1000).toFixed(Math.abs(n)>=10000?0:1)+'k':Math.round(Math.abs(n)));
+ el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Cash position and overall total over time">${mn<0?`<line x1="${pl}" x2="${W-pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--rule)" stroke-dasharray="4 4"/>`:''}
+  ${line(p=>p.c+p.i,'c6')}${line(p=>p.c,'c3')}<text x="${pl}" y="${H-8}" font-size="12" fill="var(--mut)">${esc(dLabel(L[0].d))}</text><text x="${W-pr}" y="${H-8}" font-size="12" fill="var(--mut)" text-anchor="end">${esc(dLabel(L[L.length-1].d))}</text>
+  <text x="${W-pr}" y="${Math.max(12,Y(L[L.length-1].c+L[L.length-1].i)-8)}" font-size="12" text-anchor="end" fill="var(--ink)">${k(L[L.length-1].c+L[L.length-1].i)}</text></svg>`}
+new ResizeObserver(()=>drawWorth()).observe($('wChart'));
+// ---------- Price alerts (checked by the server every 30 minutes) ----------
+function alertDialog(sym,name,cur){const a=(S.alerts=S.alerts||{})[sym]||{};
+ dialog(`<h2>Price alert for ${esc(name)}</h2><p>BudgetWiseBot messages you in Telegram when the price crosses a level. Prices are checked every 30 minutes.</p>
+ <label class="fl">Tell me when it goes above<input id="aUp" inputmode="decimal" value="${esc(v(a.above))}" placeholder="Leave empty for none"></label>
+ <label class="fl">Tell me when it falls below<input id="aDn" inputmode="decimal" value="${esc(v(a.below))}" placeholder="Leave empty for none"></label>
+ <p class="note">Prices in ${esc(cur==='NGN'?'naira':cur==='USD'?'US dollars':cur||'')}.</p>
+ <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Save alert</button></div>`,()=>{const up=num($('aUp').value),dn=num($('aDn').value);
+  if(up==null&&dn==null)delete S.alerts[sym];else S.alerts[sym]={name,above:up,below:dn};renderInvest();save();syncRem(true);toast(up==null&&dn==null?'Alert removed':'Alert saved')},'Save alert')}
 // ---------- Trend ----------
 let trendRO=null;
 function drawTrend(){const el=$('trend');if(!el)return;const t=totals();

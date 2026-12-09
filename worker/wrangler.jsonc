@@ -7,6 +7,6 @@
   "workers_dev": true,
   "kv_namespaces": [{ "binding": "BW", "id": "439f099f946547e18cfae55633ad8f62" }],
   "vars": { "APP_URL": "https://rbc64.github.io/budgetwise/" },
-  "triggers": { "crons": ["0 7 * * *"] },
+  "triggers": { "crons": ["0 7 * * *", "*/30 * * * *"] },
   "observability": { "enabled": true }
 }
