@@ -42,10 +42,11 @@ h1{font-size:clamp(32px,5vw,48px);margin-bottom:8px}
 .tab{height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--rule);background:none;font-weight:600;font-size:15px}
 .tab[aria-current=true]{background:var(--tc,var(--ink));color:var(--onc);border-color:var(--tc,var(--ink))}
 .tab[data-tab=budget]{--tc:var(--c0)}.tab[data-tab=owe]{--tc:var(--c1)}.tab[data-tab=inv]{--tc:var(--c4)}
-body:not([data-tab=budget]) .pb{display:none}body:not([data-tab=inv]) .pi{display:none}body:not([data-tab=owe]) .po{display:none}body:not([data-tab=goal]) .pg{display:none}.tab[data-tab=goal]{--tc:var(--c5)}
+body:not([data-tab=budget]) .pb{display:none}body:not([data-tab=inv]) .pi{display:none}body:not([data-tab=owe]):not([data-tab=iowe]) .po{display:none}.tab[data-tab=iowe]{--tc:var(--c2)}
+body[data-tab=iowe] .po .ikp>div:first-child{background:var(--c2)}body:not([data-tab=goal]) .pg{display:none}.tab[data-tab=goal]{--tc:var(--c5)}
 .tabs{overflow-x:auto}.tab{flex:none}
 </style>
-<nav class="tabs" aria-label="Sections"><button class="tab" data-tab="budget" aria-current="true">Budget</button><button class="tab" data-tab="owe" aria-current="false">Owed to me</button><button class="tab" data-tab="inv" aria-current="false">Invoices</button><button class="tab" data-tab="goal" aria-current="false">Goals</button></nav>
+<nav class="tabs" aria-label="Sections"><button class="tab" data-tab="budget" aria-current="true">Budget</button><button class="tab" data-tab="owe" aria-current="false">Owed to me</button><button class="tab" data-tab="iowe" aria-current="false">I owe</button><button class="tab" data-tab="inv" aria-current="false">Invoices</button><button class="tab" data-tab="goal" aria-current="false">Goals</button></nav>
 <header class="band top pb">
   <div><h1 id="title">Monthly ledger</h1><p class="mut" style="margin:0">Budgeted against actual, everything in Ghana cedis.</p><p class="status" id="status">Loading…</p><p class="upd" id="updBar"><span id="updMsg"></span><button class="lnk" id="upd">Update app</button></p></div>
   <div class="ctl">
@@ -58,9 +59,9 @@ body:not([data-tab=budget]) .pb{display:none}body:not([data-tab=inv]) .pi{displa
 </header>
 
 <style>
-.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
 .kpi{background:var(--bg);background:color-mix(in srgb,var(--k,var(--bg)) 11%,var(--bg));padding:16px 18px}.kpi h3{color:var(--k,inherit)}
-.kpis .kpi:nth-child(1){--k:var(--c3)}.kpis .kpi:nth-child(2){--k:var(--c1)}.kpis .kpi:nth-child(4){--k:var(--c5)}.kpis .kpi:nth-child(5){--k:var(--c4)}.kpis .kow{--k:var(--c1);border:0;text-align:left;font:inherit;color:inherit;cursor:pointer;grid-column:span 2}.kpis .kow .ks::after{content:' · Open';font-weight:600;color:var(--c1)}
+.kpis .kpi:nth-child(1){--k:var(--c3)}.kpis .kpi:nth-child(2){--k:var(--c1)}.kpis .kpi:nth-child(4){--k:var(--c5)}.kpis .kpi:nth-child(5){--k:var(--c4)}.kpis .kpi.lead{grid-column:span 2}.kpis .kow{--k:var(--c1);border:0;text-align:left;font:inherit;color:inherit;cursor:pointer}.kpis .kio{--k:var(--c2)}.kpis .kio .ks::after{color:var(--c2)}.kpis .kow .ks::after{content:' · Open';font-weight:600;color:var(--c1)}
 .ikp>div:nth-child(2){background:color-mix(in srgb,var(--c2) 11%,var(--bg))}.ikp>div:nth-child(3){background:color-mix(in srgb,var(--c5) 11%,var(--bg))}
 .po .ikp>div:first-child{background:var(--c1);color:var(--onc)}.po .ikp>div:nth-child(2){background:color-mix(in srgb,var(--over) 12%,var(--bg))}
 .pi .ikp>div:first-child{background:var(--c4);color:var(--onc)}
@@ -68,7 +69,7 @@ body:not([data-tab=budget]) .pb{display:none}body:not([data-tab=inv]) .pi{displa
 .kpi h3{margin:0;font-size:13px;font-weight:500;opacity:.8}
 .kv{font-size:clamp(22px,2.6vw,30px);font-weight:700;line-height:1.2;white-space:nowrap;margin:4px 0 2px;overflow:hidden;text-overflow:ellipsis}
 .ks{font-size:13px;opacity:.8}
-@media(max-width:1000px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.lead,.kpis .kow{grid-column:1/-1}.kpis .kv,.ikp .kv{font-size:clamp(17px,4.6vw,30px)}.kpi{padding:14px}}
+@media(max-width:1000px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.lead,.kpis .kpi.lead{grid-column:1/-1}.kpis .kv,.ikp .kv{font-size:clamp(17px,4.6vw,30px)}.kpi{padding:14px}}
 .bars{margin-top:26px}.bars h2{font-size:22px;margin-bottom:8px}
 .bar{display:grid;grid-template-columns:190px minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}
 .track{height:12px;border-radius:6px;background:var(--panel);position:relative;overflow:hidden}
@@ -86,6 +87,7 @@ body:not([data-tab=budget]) .pb{display:none}body:not([data-tab=inv]) .pi{displa
     <div class="kpi"><h3>Money in</h3><div class="kv" id="kIn"></div><div class="ks" id="kInS"></div></div>
     <div class="kpi"><h3>Cash left</h3><div class="kv" id="kLeft"></div><div class="ks" id="kLeftS"></div></div>
     <button class="kpi kow" id="kOwC" aria-label="Open Owed to me"><h3>Owed to you</h3><div class="kv" id="kOw"></div><div class="ks" id="kOwS"></div></button>
+    <button class="kpi kow kio" id="kIoC" aria-label="Open I owe"><h3>You owe</h3><div class="kv" id="kIo"></div><div class="ks" id="kIoS"></div></button>
   </div>
   <div class="bars"><h2>By category</h2><div id="bars"></div></div>
   <div class="bars"><h2>Last six months</h2><p class="note" id="trendNote" style="margin:0 0 8px"></p><div class="fig trend" id="trend"></div>
@@ -173,7 +175,7 @@ th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mut
       <button class="btn" id="bDef">Reset to starter sections</button>
       <input type="file" id="file" accept=".json,application/json" hidden>
     </div>
-    <div class="remcard"><h3>Reminders in Telegram</h3><p style="margin:0">Budget Wise messages you before a bill is due, when someone promised to pay you, and when an invoice falls due. Set a due day on each bill with <b>Set due day</b>.</p>
+    <div class="remcard"><h3>Reminders in Telegram</h3><p style="margin:0">Budget Wise messages you before a bill or a debt you owe is due, when someone promised to pay you, and when an invoice falls due. Set a due day on each bill with <b>Set due day</b>.</p>
       <div class="row2"><label class="opt" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="remOn" style="width:20px;height:20px;accent-color:var(--teal)"> Send me reminders</label>
       <label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)">Remind me<select id="remDays"><option value="0">on the day</option><option value="1">1 day before</option><option value="2">2 days before</option><option value="3">3 days before</option><option value="5">5 days before</option><option value="7">a week before</option></select></label></div>
       <div class="btns"><button class="btn" id="remTest">Send a test reminder</button></div><p class="note" id="remSt"></p></div>
@@ -238,11 +240,11 @@ body:not([data-tab=budget]) .fab{display:none}
 </section>
 <section class="band po">
   <div id="ohome">
-    <div class="ih"><div><h1>Owed to me</h1><p class="mut">Money people owe you, and what they have paid back so far.</p></div><button class="btn pri" id="oNew">+ Add money owed</button></div>
+    <div class="ih"><div><h1 id="oH">Owed to me</h1><p class="mut" id="oP">Money people owe you, and what they have paid back so far.</p></div><button class="btn pri" id="oNew">+ Add money owed</button></div>
     <div class="ikp">
-      <div><h3>Still owed to you</h3><div class="kv" id="oOut"></div><div class="ks" id="oOutS"></div></div>
+      <div><h3 id="oOutH">Still owed to you</h3><div class="kv" id="oOut"></div><div class="ks" id="oOutS"></div></div>
       <div><h3>Overdue</h3><div class="kv" id="oLate"></div></div>
-      <div><h3>Paid back this month</h3><div class="kv" id="oMo"></div></div>
+      <div><h3 id="oMoH">Paid back this month</h3><div class="kv" id="oMo"></div></div>
     </div>
     <p class="note" id="oInv"></p>
     <div id="olist"></div>
@@ -316,8 +318,8 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 const mk=(name,cat,cur,budget,custom=false)=>({id:uid(),name,cat,cur,budget,actual:null,used:false,custom,owed:null});
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const fresh=()=>({v:1,month:ym(new Date()),rate:11.6,rateMode:'auto',live:null,fee:0,income:0,items:[],cats:starter(),history:[],
- inv:{biz:{name:'',phone:'',email:'',addr:'',pay:'',notes:'Thank you for your business.',prefix:'INV-'},next:1,list:[]},owed:[],goals:[],rem:{on:true,days:2}});
-const up=r=>{const f=fresh(),ri=r.inv||{};return{...f,...r,cats:Array.isArray(r.cats)&&r.cats.length?r.cats:legacy(),inv:{...f.inv,...ri,biz:{...f.inv.biz,...(ri.biz||{})},list:Array.isArray(ri.list)?ri.list:[]},owed:Array.isArray(r.owed)?r.owed:[],goals:Array.isArray(r.goals)?r.goals:[],rem:{...f.rem,...(r.rem||{})}}};
+ inv:{biz:{name:'',phone:'',email:'',addr:'',pay:'',notes:'Thank you for your business.',prefix:'INV-'},next:1,list:[]},owed:[],iowe:[],goals:[],rem:{on:true,days:2}});
+const up=r=>{const f=fresh(),ri=r.inv||{};return{...f,...r,cats:Array.isArray(r.cats)&&r.cats.length?r.cats:legacy(),inv:{...f.inv,...ri,biz:{...f.inv.biz,...(ri.biz||{})},list:Array.isArray(ri.list)?ri.list:[]},owed:Array.isArray(r.owed)?r.owed:[],iowe:Array.isArray(r.iowe)?r.iowe:[],goals:Array.isArray(r.goals)?r.goals:[],rem:{...f.rem,...(r.rem||{})}}};
 const TG=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)?Telegram.WebApp:null;
 const CS=TG&&TG.isVersionAtLeast&&TG.isVersionAtLeast('6.9')?TG.CloudStorage:null;
 const OWNER=null; // optional: put your numeric Telegram ID here to lock the app to your account
@@ -597,7 +599,7 @@ function openPdf(x){const b=S.inv.biz,lines=x.lines.filter(l=>(l.d||'').trim()||
 
 
 // ---------- App updates: check for a newer published version, reload without closing Telegram ----------
-const APPV='2026-12-09.2';
+const APPV='2026-12-09.3';
 async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
 function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);
@@ -617,13 +619,14 @@ function dueDialog(i){dialog(`<h2>When is ${esc(i.name)} due?</h2><p>Pick the da
 function remPayload(){const r=S.rem||{},bills=[],owed=[],inv=[];
  for(const i of S.items){const c=catOf(i.cat);if(!c||c.flow!=='out'||i.paused||!i.due)continue;bills.push({n:i.name,a:+i.budget||0,c:i.cur,d:i.due,u:!!i.used})}
  for(const x of S.owed){const[,k]=oStat(x);if(k==='paid'||x.off||!x.due)continue;owed.push({n:x.who||'Someone',a:+balOf(x).toFixed(2),c:x.cur,due:x.due})}
+ const iowe=[];for(const x of S.iowe||[]){const[,k]=oStat(x);if(k==='paid'||x.off||!x.due)continue;iowe.push({n:x.who||'Someone',a:+balOf(x).toFixed(2),c:x.cur,due:x.due})}
  for(const x of S.inv.list){if(x.status!=='sent'||!x.due)continue;inv.push({no:x.no,cl:x.client,a:+invTot(x).total.toFixed(2),c:x.cur,due:x.due})}
- return{on:r.on!==false,days:+r.days||0,month:S.month,bills,owed,inv}}
+ return{on:r.on!==false,days:+r.days||0,month:S.month,bills,owed,iowe,inv}}
 let tRem,remBusy=false;
 function syncRem(force){if(!INIT())return;clearTimeout(tRem);tRem=setTimeout(async()=>{const data=remPayload(),sig=JSON.stringify(data);
  let last='';try{last=localStorage.getItem('bw-remsig')||''}catch(e){}if(!force&&sig===last)return;
  try{const r=await fetch(WK+'/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({init:INIT(),data})});const j=await r.json().catch(()=>({}));
-  if(r.ok){try{localStorage.setItem('bw-remsig',sig)}catch(e){}$('remSt').textContent=`Reminders up to date: ${data.bills.length} bill${data.bills.length===1?'':'s'} with due days, ${data.owed.length} promised payment${data.owed.length===1?'':'s'}, ${data.inv.length} invoice${data.inv.length===1?'':'s'}.`}
+  if(r.ok){try{localStorage.setItem('bw-remsig',sig)}catch(e){}$('remSt').textContent=`Reminders up to date: ${data.bills.length} bill${data.bills.length===1?'':'s'} with due days, ${data.owed.length} promised payment${data.owed.length===1?'':'s'}, ${data.iowe.length} debt${data.iowe.length===1?'':'s'} you owe, ${data.inv.length} invoice${data.inv.length===1?'':'s'}.`}
   else $('remSt').textContent='Reminder server: '+(j.error||('error '+r.status))}catch(e){$('remSt').textContent='Could not reach the reminder server right now.'}},force?0:2500)}
 function renderRem(){const r=S.rem||{};$('remOn').checked=r.on!==false;$('remDays').value=String(r.days??2);if(!INIT())$('remSt').textContent='Reminders work when you open Budget Wise inside Telegram.'}
 $('remOn').onchange=e=>{S.rem.on=e.target.checked;save();syncRem(true)};
@@ -711,69 +714,80 @@ $('fab').onclick=()=>{if(!S.cats.length){toast('Add a section first');return}con
   else S.items.push({...mk(n,k,cu,0,true),actual:+a.toFixed(2),used:true});
   renderLedger();summary();save();try{TG&&TG.HapticFeedback.notificationOccurred('success')}catch(e){}toast(ex?`Added to ${ex.name}`:`Added ${n}`)},'Add');
  const qs=$('qs'),qc=$('qc'),sync=()=>{const c=catOf(qs.value);if(c)qc.value=c.cur||'GHS'};sync();qs.onchange=sync;setTimeout(()=>{const i=$('qa');i&&i.focus()},50)};
-// ---------- Owed to me ----------
-let curOw=null;
-const getOw=()=>S.owed.find(x=>x.id===curOw);
+// ---------- Owed to me / I owe (same screen, two lists) ----------
+let curOw=null,OM='owe';
+const OL=()=>OM==='owe'?S.owed:S.iowe;
+const T=k=>({owe:{h:'Owed to me',p:'Money people owe you, and what they have paid back so far.',nw:'+ Add money owed',out:'Still owed to you',mo:'Paid back this month',none:'Nobody owes you right now',
+ empty:'Nothing outstanding. Tap <b>Add money owed</b> when you lend money or someone owes you.',back:'← Everyone who owes you',who:'Who owes you',due:'Promised to pay by',pays:'Payments received',left:'Still owed',
+ ph:'For example: loan, or the video edit for his church'},
+ iowe:{h:'I owe',p:'Money you owe other people, and what you have paid back so far.',nw:'+ Add a debt',out:'You still owe',mo:'You paid this month',none:'You owe nobody right now',
+ empty:'Nothing here. Tap <b>Add a debt</b> for money you borrowed or a bill you still have to pay someone.',back:'← Everyone you owe',who:'Who you owe',due:'Due date',pays:'Payments you made',left:'You still owe',
+ ph:'For example: loan from my brother, or the laptop on credit'}})[OM][k];
+const getOw=()=>OL().find(x=>x.id===curOw);
 const paidOf=x=>(x.pays||[]).reduce((a,p)=>a+(+p.amt||0),0);
 const balOf=x=>Math.max(0,(+x.amount||0)-paidOf(x));
 function oStat(x){const pd=paidOf(x);if(x.off)return['Written off','draft'];if((+x.amount||0)>0&&pd>=(+x.amount||0)-.004)return['Paid','paid'];
  if(x.due&&x.due<today())return['Overdue','late'];return pd>0?['Part paid','sent']:['Pending','pend']}
-function owedCard(){if(!$('kOw')||!S.owed)return;let out=0,n=0,late=0;for(const x of S.owed){const[,k]=oStat(x);if(k==='paid'||x.off)continue;const b=toG(balOf(x),x.cur);out+=b;n++;if(k==='late')late+=b}
- $('kOw').textContent=gh(out);$('kOwS').textContent=n?`${n} ${n>1?'people or debts':'debt'} open${late?` · ${gh(late)} overdue`:''}`:'Nobody owes you right now'}
-function renderOwed(){owedCard();if(curOw&&!getOw())curOw=null;$('ohome').hidden=!!curOw;$('oed').hidden=!curOw;if(curOw)renderOEd();else renderOList()}
-function renderOList(){const mo=today().slice(0,7);let out=0,n=0,late=0,mon=0;
- for(const x of S.owed){const[,k]=oStat(x);for(const p of x.pays||[])if((p.date||'').slice(0,7)===mo)mon+=toG(+p.amt||0,x.cur);
-  if(k==='paid'||x.off)continue;const b=toG(balOf(x),x.cur);out+=b;n++;if(k==='late')late+=b}
- $('oOut').textContent=gh(out);$('oOutS').textContent=n?`${n} ${n>1?'people or debts':'debt'} open`:'Nobody owes you right now';$('oLate').textContent=gh(late);$('oMo').textContent=gh(mon);
- let ui=0,uiN=0;for(const x of S.inv.list)if(x.status==='sent'){ui+=toG(invTot(x).total,x.cur);uiN++}
+function sumList(L){let out=0,n=0,late=0;for(const x of L||[]){const[,k]=oStat(x);if(k==='paid'||x.off)continue;const b=toG(balOf(x),x.cur);out+=b;n++;if(k==='late')late+=b}return{out,n,late}}
+function owedCard(){if(!$('kOw')||!S.owed)return;const a=sumList(S.owed),b=sumList(S.iowe);
+ $('kOw').textContent=gh(a.out);$('kOwS').textContent=a.n?`${a.n} open${a.late?` · ${gh(a.late)} overdue`:''}`:'Nobody owes you';
+ $('kIo').textContent=gh(b.out);$('kIoS').textContent=b.n?`${b.n} open${b.late?` · ${gh(b.late)} overdue`:''}`:'You owe nobody'}
+function setOM(k){if(OM!==k){OM=k;curOw=null}renderOwed()}
+function renderOwed(){owedCard();$('oH').textContent=T('h');$('oP').textContent=T('p');$('oNew').textContent=T('nw');$('oOutH').textContent=T('out');$('oMoH').textContent=T('mo');
+ if(curOw&&!getOw())curOw=null;$('ohome').hidden=!!curOw;$('oed').hidden=!curOw;if(curOw)renderOEd();else renderOList()}
+function renderOList(){const mo=today().slice(0,7),L=OL(),t=sumList(L);let mon=0;
+ for(const x of L)for(const p of x.pays||[])if((p.date||'').slice(0,7)===mo)mon+=toG(+p.amt||0,x.cur);
+ $('oOut').textContent=gh(t.out);$('oOutS').textContent=t.n?`${t.n} ${t.n>1?'people or debts':'debt'} open`:T('none');$('oLate').textContent=gh(t.late);$('oMo').textContent=gh(mon);
+ let ui=0,uiN=0;if(OM==='owe')for(const x of S.inv.list)if(x.status==='sent'){ui+=toG(invTot(x).total,x.cur);uiN++}
  $('oInv').textContent=uiN?`Plus ${gh(ui)} on ${uiN} unpaid invoice${uiN>1?'s':''} in the Invoices tab.`:'';
- const open=S.owed.filter(x=>{const k=oStat(x)[1];return k!=='paid'&&!x.off}).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
- const done=S.owed.filter(x=>!open.includes(x)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ const open=L.filter(x=>{const k=oStat(x)[1];return k!=='paid'&&!x.off}).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
+ const done=L.filter(x=>!open.includes(x)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
  const row=x=>{const[lb,k]=oStat(x);return `<button class="irow" data-oopen="${esc(x.id)}"><span class="ino">${esc(x.who||'Someone')}</span><span class="icl">${esc(x.what||'')}</span><span class="idt">${x.due?'Due '+esc(dLabel(x.due)):esc(dLabel(x.date))}</span><span class="iam">${fm(k==='paid'?(+x.amount||0):balOf(x),x.cur)}</span><span class="chip ${k}">${lb}</span></button>`};
- $('olist').innerHTML=(open.length?open.map(row).join(''):`<p class="iempty">Nothing outstanding. Tap <b>Add money owed</b> when you lend money or someone owes you.</p>`)
+ $('olist').innerHTML=(open.length?open.map(row).join(''):`<p class="iempty">${T('empty')}</p>`)
   +(done.length?`<h2 style="font-size:20px;margin:28px 0 6px">Settled</h2>${done.map(row).join('')}`:'')}
 function renderOEd(){const x=getOw(),[lb,k]=oStat(x),F=(key,label,extra='')=>`<label class="f">${label}<input data-ok2="${key}" value="${esc(v(x[key]))}"${extra}></label>`;
  const pays=(x.pays||[]).map((p,i)=>`<div class="ln oln" data-pi="${i}"><span>${esc(dLabel(p.date))}</span><span class="la">${fm(+p.amt||0,x.cur)}</span><button class="del" data-oact="rmpay" aria-label="Remove payment">×</button></div>`).join('');
- $('oed').innerHTML=`<div class="edtop"><button class="lnk" data-oact="back">← Everyone who owes you</button><span class="chip ${k}">${lb}</span></div>
- <div class="egrid">${F('who','Who owes you')}${F('contact','Phone (optional)',' inputmode="tel"')}<label class="f wide">What it’s for<input data-ok2="what" value="${esc(x.what||'')}" placeholder="For example: loan, or the video edit for his church"></label></div>
- <div class="egrid">${F('amount','Amount owed',' inputmode="decimal"')}
+ $('oed').innerHTML=`<div class="edtop"><button class="lnk" data-oact="back">${T('back')}</button><span class="chip ${k}">${lb}</span></div>
+ <div class="egrid">${F('who',T('who'))}${F('contact','Phone (optional)',' inputmode="tel"')}<label class="f wide">What it’s for<input data-ok2="what" value="${esc(x.what||'')}" placeholder="${esc(T('ph'))}"></label></div>
+ <div class="egrid">${F('amount','Amount',' inputmode="decimal"')}
   <label class="f">Currency<select data-ok2="cur"><option value="GHS"${x.cur==='GHS'?' selected':''}>GH¢ cedis</option><option value="USD"${x.cur==='USD'?' selected':''}>US dollars</option></select></label>
-  ${F('date','Date',' type="date"')}${F('due','Promised to pay by',' type="date"')}</div>
+  ${F('date','Date',' type="date"')}${F('due',T('due'),' type="date"')}</div>
  <label class="f wide">Notes<textarea data-ok2="notes">${esc(x.notes||'')}</textarea></label>
- <h2>Payments received</h2>${pays||'<p class="mut">No payments yet.</p>'}
+ <h2>${T('pays')}</h2>${pays||'<p class="mut">No payments yet.</p>'}
  <div class="tots" id="otot"></div>
  <div class="btns ebtns">${k==='paid'?'':'<button class="btn pri" data-oact="pay">Record a payment</button><button class="btn" data-oact="full">Mark fully paid</button>'}
  <button class="btn" data-oact="off">${x.off?'Reopen':'Write off'}</button><button class="btn dz" data-oact="del">Delete</button></div>`;
  refreshOTot()}
-function refreshOTot(){const x=getOw();if(!x)return;$('otot').innerHTML=`<div><span>Owed</span><span>${fm(+x.amount||0,x.cur)}</span></div><div><span>Paid back</span><span>${fm(paidOf(x),x.cur)}</span></div><div class="gt"><span>${x.off?'Written off':'Still owed'}</span><span>${fm(balOf(x),x.cur)}</span></div>`;
+function refreshOTot(){const x=getOw();if(!x)return;$('otot').innerHTML=`<div><span>Amount</span><span>${fm(+x.amount||0,x.cur)}</span></div><div><span>Paid back</span><span>${fm(paidOf(x),x.cur)}</span></div><div class="gt"><span>${x.off?'Written off':T('left')}</span><span>${fm(balOf(x),x.cur)}</span></div>`;
  $('oed').querySelector('.chip').textContent=oStat(x)[0];$('oed').querySelector('.chip').className='chip '+oStat(x)[1]}
-function payDialog(x,full){const ins=S.cats.filter(c=>c.flow==='in'),bal=+balOf(x).toFixed(2);
- dialog(`<h2>${full?'Mark fully paid':'Record a payment'}</h2><p>${esc(x.who||'They')} still owe${x.who?'s':''} ${fm(bal,x.cur)}.</p>
+function payDialog(x,full){const inMode=OM==='owe',secs=S.cats.filter(c=>c.flow===(inMode?'in':'out')),bal=+balOf(x).toFixed(2),pick=inMode?'recv':'debt';
+ dialog(`<h2>${full?'Mark fully paid':'Record a payment'}</h2><p>${inMode?`${esc(x.who||'They')} still owe${x.who?'s':''}`:`You still owe ${esc(x.who||'them')}`} ${fm(bal,x.cur)}.</p>
  <label class="fl">Amount paid<input id="pAmt" inputmode="decimal" value="${bal}"${full?' readonly':''}></label>
  <label class="fl">Date<input id="pDt" type="date" value="${today()}"></label>
- ${ins.length?`<label class="opt"><input type="checkbox" id="pAdd" checked> Add it to this month’s budget as money in</label><label class="fl">Section<select id="pSec">${ins.map(c=>`<option value="${esc(c.k)}"${c.k==='recv'?' selected':''}>${esc(c.t)}</option>`).join('')}</select></label>`:''}
+ ${secs.length?`<label class="opt"><input type="checkbox" id="pAdd" checked> Add it to this month’s budget as money ${inMode?'in':'out'}</label><label class="fl">Section<select id="pSec">${secs.map(c=>`<option value="${esc(c.k)}"${c.k===pick?' selected':''}>${esc(c.t)}</option>`).join('')}</select></label>`:''}
  <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Save payment</button></div>`,()=>{
   const a=num($('pAmt').value);if(!(a>0)){toast('Enter the amount paid');return}const d=$('pDt').value||today();
   (x.pays=x.pays||[]).push({amt:+a.toFixed(2),date:d});
-  if(ins.length&&$('pAdd').checked)S.items.push({...mk(`${x.who||'Repayment'}${x.what?' · '+x.what:''}`,$('pSec').value,x.cur,+a.toFixed(2),true),actual:+a.toFixed(2),used:true});
-  renderLedger();summary();renderOwed();save();toast(balOf(x)<.005?`${x.who||'Debt'} fully paid`:`Payment saved. ${fm(balOf(x),x.cur)} still owed`)},'Save payment');
+  if(secs.length&&$('pAdd').checked)S.items.push({...mk(`${inMode?'':'To '}${x.who||(inMode?'Repayment':'Debt')}${x.what?' · '+x.what:''}`,$('pSec').value,x.cur,+a.toFixed(2),true),actual:+a.toFixed(2),used:true});
+  renderLedger();summary();renderOwed();save();toast(balOf(x)<.005?`${x.who||'Debt'} fully paid`:`Payment saved. ${fm(balOf(x),x.cur)} ${inMode?'still owed':'left to pay'}`)},'Save payment');
  if(!full)setTimeout(()=>{const i=$('pAmt');i&&i.select()},50)}
-$('kOwC').onclick=()=>setTab('owe');
-$('oNew').onclick=()=>{const d=today(),x={id:uid(),who:'',contact:'',what:'',amount:null,cur:'GHS',date:d,due:'',notes:'',pays:[],off:false};S.owed.push(x);curOw=x.id;renderOwed();save();window.scrollTo(0,0);
+$('kOwC').onclick=()=>setTab('owe');$('kIoC').onclick=()=>setTab('iowe');
+$('oNew').onclick=()=>{const d=today(),x={id:uid(),who:'',contact:'',what:'',amount:null,cur:'GHS',date:d,due:'',notes:'',pays:[],off:false};OL().push(x);curOw=x.id;renderOwed();save();window.scrollTo(0,0);
  const w=document.querySelector('#oed [data-ok2=who]');w&&w.focus({preventScroll:true})};
 $('olist').addEventListener('click',e=>{const b=e.target.closest('[data-oopen]');if(!b)return;curOw=b.dataset.oopen;renderOwed();window.scrollTo(0,0)});
 const OE=$('oed');
 OE.addEventListener('input',e=>{const el=e.target,k=el.dataset.ok2,x=getOw();if(!k||!x)return;x[k]=k==='amount'?num(el.value):el.value;refreshOTot();save()});
+const dropOw=x=>{if(OM==='owe')S.owed=S.owed.filter(y=>y!==x);else S.iowe=S.iowe.filter(y=>y!==x)};
 OE.addEventListener('click',e=>{const b=e.target.closest('[data-oact]');if(!b)return;const x=getOw(),a=b.dataset.oact;
- if(a==='back'){if(!x.who&&!x.amount&&!(x.pays||[]).length)S.owed=S.owed.filter(y=>y!==x);curOw=null;renderOwed();save();return}
- if(a==='pay'||a==='full'){if(!(+x.amount>0)){toast('Enter the amount owed first');return}payDialog(x,a==='full');return}
+ if(a==='back'){if(!x.who&&!x.amount&&!(x.pays||[]).length)dropOw(x);curOw=null;renderOwed();save();return}
+ if(a==='pay'||a==='full'){if(!(+x.amount>0)){toast('Enter the amount first');return}payDialog(x,a==='full');return}
  if(a==='rmpay'){snap();x.pays.splice(+b.closest('[data-pi]').dataset.pi,1);renderOwed();save();toast('Payment removed. It stays in the budget until you remove it there.',true);return}
- if(a==='off'){x.off=!x.off;renderOwed();save();toast(x.off?'Written off: no longer counted as owed':'Reopened');return}
- if(a==='del')dialog(`<h2>Delete this?</h2><p>${esc(x.who||'This entry')} and its payment history will be removed. You can undo straight after.</p><div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Delete</button></div>`,()=>{snap();S.owed=S.owed.filter(y=>y!==x);curOw=null;renderOwed();save();toast('Deleted',true)},'Delete')});
+ if(a==='off'){x.off=!x.off;renderOwed();save();toast(x.off?'Written off: no longer counted':'Reopened');return}
+ if(a==='del')dialog(`<h2>Delete this?</h2><p>${esc(x.who||'This entry')} and its payment history will be removed. You can undo straight after.</p><div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Delete</button></div>`,()=>{snap();dropOw(x);curOw=null;renderOwed();save();toast('Deleted',true)},'Delete')});
 trendRO=new ResizeObserver(()=>drawTrend());trendRO.observe($('trend'));
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>setTab(t.dataset.tab));
-function setTab(k){document.body.dataset.tab=k;document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-current',String(t.dataset.tab===k)));try{localStorage.setItem('bw-tab',k)}catch(e){}window.scrollTo(0,0)}
-try{const t=localStorage.getItem('bw-tab');setTab(['inv','owe','goal'].includes(t)?t:'budget')}catch(e){setTab('budget')}
+function setTab(k){document.body.dataset.tab=k;if((k==='owe'||k==='iowe')&&typeof setOM==='function')setOM(k);document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-current',String(t.dataset.tab===k)));try{localStorage.setItem('bw-tab',k)}catch(e){}window.scrollTo(0,0)}
+try{const t=localStorage.getItem('bw-tab');setTab(['inv','owe','iowe','goal'].includes(t)?t:'budget')}catch(e){setTab('budget')}
 
 let blocked=false;
 if(TG){try{TG.ready();TG.expand()}catch(e){}

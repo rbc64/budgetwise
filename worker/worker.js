@@ -58,6 +58,11 @@ export function digest(rec, todayStr) {
     else if (lead && o.due === soon) lines.push(`• ${o.n} owes you ${money(o.a, o.c)}, due ${nice(o.due)}`);
     else if (o.due === addDays(todayStr, -1)) lines.push(`• ${o.n} was due to pay you ${money(o.a, o.c)} yesterday`);
   }
+  for (const o of rec.iowe || []) {
+    if (!o.due) continue;
+    if (o.due === todayStr) lines.push(`• You owe ${o.n} ${money(o.a, o.c)}, due today`);
+    else if (lead && o.due === soon) lines.push(`• You owe ${o.n} ${money(o.a, o.c)}, due ${nice(o.due)}`);
+  }
   for (const i of rec.inv || []) {
     if (!i.due) continue;
     if (i.due === todayStr) lines.push(`• Invoice ${i.no} to ${i.cl || 'your client'} (${money(i.a, i.c)}) is due today`);
@@ -107,7 +112,7 @@ export default {
         if (!u) return json({ error: 'not signed in' }, 401);
         if (url.pathname === '/sync') {
           const d = body.data || {};
-          const rec = { chat: u.id, on: d.on !== false, days: d.days, month: d.month, bills: (d.bills || []).slice(0, 300), owed: (d.owed || []).slice(0, 300), inv: (d.inv || []).slice(0, 300), at: Date.now() };
+          const rec = { chat: u.id, on: d.on !== false, days: d.days, month: d.month, bills: (d.bills || []).slice(0, 300), owed: (d.owed || []).slice(0, 300), iowe: (d.iowe || []).slice(0, 300), inv: (d.inv || []).slice(0, 300), at: Date.now() };
           await env.BW.put('u:' + u.id, JSON.stringify(rec));
           return json({ ok: true });
         }
