@@ -41,10 +41,10 @@ h1{font-size:clamp(32px,5vw,48px);margin-bottom:8px}
 .tab{height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--rule);background:none;font-weight:600;font-size:15px}
 .tab[aria-current=true]{background:var(--tc,var(--ink));color:var(--onc);border-color:var(--tc,var(--ink))}
 .tab[data-tab=budget]{--tc:var(--c0)}.tab[data-tab=owe]{--tc:var(--c1)}.tab[data-tab=inv]{--tc:var(--c4)}
-body:not([data-tab=budget]) .pb{display:none}body:not([data-tab=inv]) .pi{display:none}body:not([data-tab=owe]) .po{display:none}
+body:not([data-tab=budget]) .pb{display:none}body:not([data-tab=inv]) .pi{display:none}body:not([data-tab=owe]) .po{display:none}body:not([data-tab=goal]) .pg{display:none}.tab[data-tab=goal]{--tc:var(--c5)}
 .tabs{overflow-x:auto}.tab{flex:none}
 </style>
-<nav class="tabs" aria-label="Sections"><button class="tab" data-tab="budget" aria-current="true">Budget</button><button class="tab" data-tab="owe" aria-current="false">Owed to me</button><button class="tab" data-tab="inv" aria-current="false">Invoices</button></nav>
+<nav class="tabs" aria-label="Sections"><button class="tab" data-tab="budget" aria-current="true">Budget</button><button class="tab" data-tab="owe" aria-current="false">Owed to me</button><button class="tab" data-tab="inv" aria-current="false">Invoices</button><button class="tab" data-tab="goal" aria-current="false">Goals</button></nav>
 <header class="band top pb">
   <div><h1 id="title">Monthly ledger</h1><p class="mut" style="margin:0">Budgeted against actual, everything in Ghana cedis.</p><p class="status" id="status">Loading…</p></div>
   <div class="ctl">
@@ -86,6 +86,8 @@ body:not([data-tab=budget]) .pb{display:none}body:not([data-tab=inv]) .pi{displa
     <div class="kpi"><h3>Cash left</h3><div class="kv" id="kLeft"></div><div class="ks" id="kLeftS"></div></div>
   </div>
   <div class="bars"><h2>By category</h2><div id="bars"></div></div>
+  <div class="bars"><h2>Last six months</h2><p class="note" id="trendNote" style="margin:0 0 8px"></p><div class="fig trend" id="trend"></div>
+   <p class="lgd"><span class="sw1"></span>Budgeted <span class="sw2"></span>Spent <span class="sw3"></span>Over budget</p></div>
 </section>
 
 <style>
@@ -207,6 +209,24 @@ th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mut
 .ebtns{margin-top:22px;padding-top:18px;border-top:1px solid var(--rule)}.btn.dz{color:var(--over)}
 .iempty{padding:28px 0;color:var(--mut)}
 </style>
+<style>
+.fig{position:relative;height:230px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}.lgd{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13px;color:var(--mut);margin:8px 0 0}
+.lgd span{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:-10px}.sw1{background:color-mix(in srgb,var(--c3) 30%,var(--bg))}.sw2{background:var(--c3)}.sw3{background:var(--over)}
+.gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px;margin-top:22px}
+.gc{border-radius:14px;padding:18px;background:color-mix(in srgb,var(--c) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--c) 35%,var(--rule));display:grid;gap:10px}
+.gc h3{margin:0;font:700 22px/1.15 'Libre Caslon Text',Georgia,serif;color:var(--c)}
+.gnum{font-size:24px;font-weight:700;white-space:nowrap}.gnum small{font-size:14px;font-weight:500;color:var(--mut)}
+.gbar{height:14px;border-radius:7px;background:color-mix(in srgb,var(--c) 22%,var(--bg));overflow:hidden}.gbar i{display:block;height:100%;background:var(--c);border-radius:7px;transition:width .5s ease}
+.gmeta{font-size:14px;color:var(--mut)}.gc .btns{gap:8px}.gc .btn{height:40px;font-size:14px}.gc .btn.pri{background:var(--c);border-color:var(--c);color:var(--onc)}
+.gdone{font-weight:700;color:var(--c)}
+.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--c0);color:var(--onc);font-size:32px;line-height:1;box-shadow:0 6px 18px rgb(0 0 0/.25);z-index:8}
+body:not([data-tab=budget]) .fab{display:none}
+</style>
+<button class="fab pb" id="fab" aria-label="Quick add a spend">+</button>
+<section class="band pg">
+  <div class="ih"><div><h1>Savings goals</h1><p class="mut">Put money aside for something and watch it fill up.</p></div><button class="btn pri" id="gNew">+ New goal</button></div>
+  <div class="gl" id="glist"></div>
+</section>
 <section class="band po">
   <div id="ohome">
     <div class="ih"><div><h1>Owed to me</h1><p class="mut">Money people owe you, and what they have paid back so far.</p></div><button class="btn pri" id="oNew">+ Add money owed</button></div>
@@ -287,8 +307,8 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 const mk=(name,cat,cur,budget,custom=false)=>({id:uid(),name,cat,cur,budget,actual:null,used:false,custom,owed:null});
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const fresh=()=>({v:1,month:ym(new Date()),rate:11.6,rateMode:'auto',live:null,fee:0,income:0,items:[],cats:starter(),history:[],
- inv:{biz:{name:'',phone:'',email:'',addr:'',pay:'',notes:'Thank you for your business.',prefix:'INV-'},next:1,list:[]},owed:[]});
-const up=r=>{const f=fresh(),ri=r.inv||{};return{...f,...r,cats:Array.isArray(r.cats)&&r.cats.length?r.cats:legacy(),inv:{...f.inv,...ri,biz:{...f.inv.biz,...(ri.biz||{})},list:Array.isArray(ri.list)?ri.list:[]},owed:Array.isArray(r.owed)?r.owed:[]}};
+ inv:{biz:{name:'',phone:'',email:'',addr:'',pay:'',notes:'Thank you for your business.',prefix:'INV-'},next:1,list:[]},owed:[],goals:[]});
+const up=r=>{const f=fresh(),ri=r.inv||{};return{...f,...r,cats:Array.isArray(r.cats)&&r.cats.length?r.cats:legacy(),inv:{...f.inv,...ri,biz:{...f.inv.biz,...(ri.biz||{})},list:Array.isArray(ri.list)?ri.list:[]},owed:Array.isArray(r.owed)?r.owed:[],goals:Array.isArray(r.goals)?r.goals:[]}};
 const TG=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)?Telegram.WebApp:null;
 const CS=TG&&TG.isVersionAtLeast&&TG.isVersionAtLeast('6.9')?TG.CloudStorage:null;
 const OWNER=null; // optional: put your numeric Telegram ID here to lock the app to your account
@@ -374,14 +394,14 @@ const max=Math.max(1,...S.cats.map(c=>Math.max(t.cat[c.k].b,t.cat[c.k].a)));
  $('bars').innerHTML=S.cats.map(c=>{const x=t.cat[c.k],o=c.flow==='out'&&x.a>x.b+.004;
   return `<div class="bar" style="--c:var(--c${colOf(c)})"><span>${esc(c.t)}</span><div class="track"><b style="width:${x.b/max*100}%"></b><i class="${o?'over':''}" style="width:${x.a/max*100}%"></i></div><span class="num">${gh(x.a)} <span class="mut">of ${gh(x.b)}</span></span></div>`}).join('');
  document.querySelectorAll('[data-sub]').forEach(el=>{const x=t.cat[el.dataset.sub];el.textContent=`${gh(x.a)} of ${gh(x.b)}`});
- $('title').textContent=mLabel(S.month)}
+ $('title').textContent=mLabel(S.month);if(typeof drawTrend==='function')drawTrend()}
 
 function renderHist(){const h=S.history||[];
  $('hist').innerHTML=h.length?`<table class="stack"><thead><tr><th>Month</th><th>Budgeted</th><th>Spent</th><th>Variance</th><th>Received</th><th>Rate</th><th></th></tr></thead><tbody>${h.map((r,ix)=>{const d=r.bud-r.act;
   return `<tr><td>${esc(mLabel(r.month))}</td><td>${gh(r.bud)}</td><td>${gh(r.act)}</td><td class="${d<0?'over':'under'}">${gh(d)}</td><td>${gh(r.recv)}</td><td>${esc(Number(r.rate).toFixed(2))}</td><td><button class="del" data-hdel="${ix}" aria-label="Remove month">×</button></td></tr>`}).join('')}</tbody></table>`
   :'<p>Months you close appear here with their totals.</p>'}
 
-function renderAll(){$('month').value=S.month;$('rate').value=S.rate;$('fee').value=S.fee||'';$('income').value=S.income||'';renderLedger();summary();renderHist();renderInv();renderOwed()}
+function renderAll(){$('month').value=S.month;$('rate').value=S.rate;$('fee').value=S.fee||'';$('income').value=S.income||'';renderLedger();summary();renderHist();renderInv();renderOwed();renderGoals()}
 const refreshAll=()=>{document.querySelectorAll('.row').forEach(r=>refreshRow(r,find(r.dataset.id)));summary()};
 
 const L=$('ledger');
@@ -561,6 +581,70 @@ function openPdf(x){const b=S.inv.biz,lines=x.lines.filter(l=>(l.d||'').trim()||
  if(TG){try{TG.openLink(url);return}catch(e){}}
  const w=window.open(url,'_blank');if(!w)location.href=url}
 
+
+// ---------- Trend ----------
+let trendRO=null;
+function drawTrend(){const el=$('trend');if(!el)return;const t=totals();
+ const pts=(S.history||[]).slice(0,5).reverse().map(h=>({m:h.month,b:+h.bud||0,a:+h.act||0}));pts.push({m:S.month,b:t.ob,a:t.oa,now:1});
+ $('trendNote').textContent=pts.length<2?'The chart fills in as you start new months. This month so far:':'';
+ const W=el.clientWidth||340,H=el.clientHeight||220,pl=8,pb=30,pt=22,ch=H-pb-pt,max=Math.max(1,...pts.map(p=>Math.max(p.b,p.a)));
+ const gw=(W-pl*2)/6,bw=Math.min(26,gw/3),sh=m=>{const[y,mo]=m.split('-').map(Number);return new Date(y,mo-1,1).toLocaleString('en-US',{month:'short'})};
+ const k=n=>n>=1000?(n/1000).toFixed(n>=10000?0:1)+'k':Math.round(n)+'';
+ let g='';pts.forEach((p,i)=>{const x=pl+gw*(i+(6-pts.length))+gw/2,hb=p.b/max*ch,ha=p.a/max*ch,ov=p.a>p.b+.004;
+  g+=`<rect x="${x-bw-1}" y="${pt+ch-hb}" width="${bw}" height="${Math.max(0,hb)}" rx="3" fill="color-mix(in srgb,var(--c3) 30%,var(--bg))"/>`
+   +`<rect x="${x+1}" y="${pt+ch-ha}" width="${bw}" height="${Math.max(0,ha)}" rx="3" fill="${ov?'var(--over)':'var(--c3)'}"/>`
+   +`<text x="${x}" y="${H-10}" text-anchor="middle" font-size="12" fill="var(--mut)" font-weight="${p.now?700:400}">${esc(sh(p.m))}${p.now?' (now)':''}</text>`
+   +(W>420||ha>0?`<text x="${x+1+bw/2}" y="${pt+ch-ha-5}" text-anchor="middle" font-size="11" fill="var(--ink)">${k(p.a)}</text>`:'')});
+ el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Budgeted and spent for the last months"><line x1="${pl}" x2="${W-pl}" y1="${pt+ch}" y2="${pt+ch}" stroke="var(--rule)"/>${g}</svg>`}
+// ---------- Goals ----------
+const gSaved=x=>(x.adds||[]).reduce((a,p)=>a+(+p.amt||0),0);
+function monthsLeft(d){if(!d)return null;const[y,m]=d.split('-').map(Number),n=new Date();return (y-n.getFullYear())*12+(m-1-n.getMonth())}
+function renderGoals(){const L=S.goals;
+ $('glist').innerHTML=L.length?L.map((x,i)=>{const sv=gSaved(x),tg=+x.target||0,pc=tg?Math.min(100,sv/tg*100):0,ml=monthsLeft(x.deadline),rem=Math.max(0,tg-sv);
+  const per=ml!=null&&ml>0&&rem>0?`About ${fm(rem/ml,x.cur)} a month to reach it by ${esc(dLabel(x.deadline))}.`:(ml!=null&&ml<=0&&rem>0?`The target date has passed; ${fm(rem,x.cur)} to go.`:'');
+  return `<article class="gc" style="--c:var(--c${Number.isInteger(x.col)?x.col:(i+3)%8})"><h3>${esc(x.name||'Goal')}</h3>
+  <div class="gnum">${fm(sv,x.cur)} <small>of ${fm(tg,x.cur)}</small></div><div class="gbar"><i style="width:${pc}%"></i></div>
+  <div class="gmeta">${rem<=0&&tg?'<span class="gdone">Reached. Well done.</span>':`${pc.toFixed(0)}% saved · ${fm(rem,x.cur)} to go`}${per?'<br>'+per:''}</div>
+  <div class="btns"><button class="btn pri" data-gadd="${esc(x.id)}">Add money</button><button class="btn" data-gedit="${esc(x.id)}">Edit</button></div></article>`}).join('')
+  :`<p class="iempty">No goals yet. Tap <b>New goal</b> for something you are saving towards, like a new laptop or school fees.</p>`}
+function goalDialog(x){const ed=!!x;x=x||{name:'',target:null,cur:'GHS',deadline:'',col:(S.goals.length+3)%8};
+ dialog(`<h2>${ed?'Edit goal':'New goal'}</h2><label class="fl">What are you saving for?<input id="gn" value="${esc(x.name)}" placeholder="For example: New laptop"></label>
+ <label class="fl">Target amount<input id="gt" inputmode="decimal" value="${esc(v(x.target))}"></label>
+ <label class="fl">Currency<select id="gcur"><option value="GHS"${x.cur==='GHS'?' selected':''}>GH¢ cedis</option><option value="USD"${x.cur==='USD'?' selected':''}>US dollars</option></select></label>
+ <label class="fl">Target date (optional)<input id="gd" type="date" value="${esc(x.deadline||'')}"></label>
+ <p style="margin:8px 0 0">Colour</p><div class="sw">${[0,1,2,3,4,5,6,7].map(n=>`<label><input type="radio" name="gcol" value="${n}"${x.col===n?' checked':''} aria-label="Colour ${n+1}"><span style="--c:var(--c${n})"></span></label>`).join('')}</div>
+ <div class="btns">${ed?'<button class="btn dz" id="gdel">Delete goal</button>':''}<button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>${ed?'Save':'Create goal'}</button></div>`,()=>{
+  const o={name:$('gn').value.trim()||'Goal',target:num($('gt').value),cur:$('gcur').value,deadline:$('gd').value,col:+document.querySelector('input[name=gcol]:checked').value};
+  if(ed)Object.assign(x,o);else S.goals.push({id:uid(),...o,adds:[]});renderGoals();save();toast(ed?'Goal updated':'Goal created')},ed?'Save':'Create goal');
+ if(ed)$('gdel').onclick=()=>{snap();S.goals=S.goals.filter(y=>y!==x);close();renderGoals();save();toast(`Deleted ${x.name}`,true)};
+ if(!ed)setTimeout(()=>{const n=$('gn');n&&n.focus()},50)}
+function goalAdd(x){const outs=S.cats.filter(c=>c.flow==='out');
+ dialog(`<h2>Add to ${esc(x.name)}</h2><label class="fl">Amount<input id="ga" inputmode="decimal"></label><label class="fl">Date<input id="gdt" type="date" value="${today()}"></label>
+ <p style="margin:0 0 4px">Use a minus amount to take money out.</p>
+ ${outs.length?`<label class="opt"><input type="checkbox" id="gb"> Also count it as money out in this month’s budget</label><label class="fl">Section<select id="gsec">${outs.map(c=>`<option value="${esc(c.k)}">${esc(c.t)}</option>`).join('')}</select></label>`:''}
+ <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Add</button></div>`,()=>{
+  const a=num($('ga').value);if(!a){toast('Enter an amount');return}(x.adds=x.adds||[]).push({amt:+a.toFixed(2),date:$('gdt').value||today()});
+  if(outs.length&&$('gb').checked&&a>0){S.items.push({...mk(`Savings · ${x.name}`,$('gsec').value,x.cur,+a.toFixed(2),true),actual:+a.toFixed(2),used:true});renderLedger();summary()}
+  renderGoals();save();try{TG&&TG.HapticFeedback.notificationOccurred('success')}catch(e){}toast(gSaved(x)>=(+x.target||Infinity)?`${x.name}: goal reached!`:`Added to ${x.name}`)},'Add');
+ setTimeout(()=>{const i=$('ga');i&&i.focus()},50)}
+$('gNew').onclick=()=>goalDialog();
+$('glist').addEventListener('click',e=>{const a=e.target.closest('[data-gadd]'),ed=e.target.closest('[data-gedit]');
+ if(a)goalAdd(S.goals.find(x=>x.id===a.dataset.gadd));if(ed)goalDialog(S.goals.find(x=>x.id===ed.dataset.gedit))});
+// ---------- Quick add ----------
+let lastQ=null;
+$('fab').onclick=()=>{if(!S.cats.length){toast('Add a section first');return}const def=S.cats.find(c=>c.k===lastQ)||S.cats.find(c=>c.flow==='out')||S.cats[0];
+ const names=[...new Set(S.items.filter(i=>!i.paused).map(i=>i.name))];
+ dialog(`<h2>Quick add</h2><label class="fl">Amount<input id="qa" inputmode="decimal" placeholder="0.00"></label>
+ <label class="fl">What for<input id="qn" list="qnl" placeholder="For example: Fuel"><datalist id="qnl">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>
+ <label class="fl">Section<select id="qs">${S.cats.map(c=>`<option value="${esc(c.k)}"${c===def?' selected':''}>${esc(c.t)}${c.flow==='in'?' (money in)':''}</option>`).join('')}</select></label>
+ <label class="fl">Currency<select id="qc"><option value="GHS">GH¢</option><option value="USD">US $</option></select></label>
+ <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Add</button></div>`,()=>{
+  const a=num($('qa').value),n=$('qn').value.trim()||'Spend',k=$('qs').value,cu=$('qc').value;if(!(a>0)){toast('Enter an amount');return}lastQ=k;
+  const ex=S.items.find(i=>i.cat===k&&!i.paused&&i.name.trim().toLowerCase()===n.toLowerCase());
+  if(ex){const add=ex.cur===cu?a:(cu==='USD'?a*S.rate:a/S.rate);ex.actual=+((ex.actual||0)+add).toFixed(2);ex.used=true}
+  else S.items.push({...mk(n,k,cu,0,true),actual:+a.toFixed(2),used:true});
+  renderLedger();summary();save();try{TG&&TG.HapticFeedback.notificationOccurred('success')}catch(e){}toast(ex?`Added to ${ex.name}`:`Added ${n}`)},'Add');
+ const qs=$('qs'),qc=$('qc'),sync=()=>{const c=catOf(qs.value);if(c)qc.value=c.cur||'GHS'};sync();qs.onchange=sync;setTimeout(()=>{const i=$('qa');i&&i.focus()},50)};
 // ---------- Owed to me ----------
 let curOw=null;
 const getOw=()=>S.owed.find(x=>x.id===curOw);
@@ -617,9 +701,10 @@ OE.addEventListener('click',e=>{const b=e.target.closest('[data-oact]');if(!b)re
  if(a==='rmpay'){snap();x.pays.splice(+b.closest('[data-pi]').dataset.pi,1);renderOwed();save();toast('Payment removed. It stays in the budget until you remove it there.',true);return}
  if(a==='off'){x.off=!x.off;renderOwed();save();toast(x.off?'Written off: no longer counted as owed':'Reopened');return}
  if(a==='del')dialog(`<h2>Delete this?</h2><p>${esc(x.who||'This entry')} and its payment history will be removed. You can undo straight after.</p><div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Delete</button></div>`,()=>{snap();S.owed=S.owed.filter(y=>y!==x);curOw=null;renderOwed();save();toast('Deleted',true)},'Delete')});
+trendRO=new ResizeObserver(()=>drawTrend());trendRO.observe($('trend'));
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>setTab(t.dataset.tab));
 function setTab(k){document.body.dataset.tab=k;document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-current',String(t.dataset.tab===k)));try{localStorage.setItem('bw-tab',k)}catch(e){}window.scrollTo(0,0)}
-try{const t=localStorage.getItem('bw-tab');setTab(['inv','owe'].includes(t)?t:'budget')}catch(e){setTab('budget')}
+try{const t=localStorage.getItem('bw-tab');setTab(['inv','owe','goal'].includes(t)?t:'budget')}catch(e){setTab('budget')}
 
 let blocked=false;
 if(TG){try{TG.ready();TG.expand()}catch(e){}
