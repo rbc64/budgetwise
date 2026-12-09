@@ -209,7 +209,7 @@ th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mut
 .f textarea{height:auto;min-height:84px;padding:10px;font:16px/1.4 Inter,system-ui,sans-serif;resize:vertical}
 .f input:focus,.f select:focus,.f textarea:focus,.ln input:focus{outline:0;border-color:var(--teal)}
 .edtop{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
-#ied h2{font-size:22px;margin:22px 0 10px}
+#ied h2,#oed h2{font-size:22px;margin:22px 0 10px}
 .ln{display:grid;grid-template-columns:minmax(0,1fr) 80px 130px 120px 40px;gap:8px;align-items:end;padding:8px 0;border-bottom:1px solid var(--rule)}
 .ln label{display:grid;gap:4px;font-size:13px;color:var(--mut)}.ln .lq input,.ln .lp input{text-align:right}
 .la{text-align:right;font-weight:600;white-space:nowrap;padding-bottom:11px}
@@ -628,7 +628,7 @@ function openPdf(x){const b=S.inv.biz,lines=x.lines.filter(l=>(l.d||'').trim()||
 
 
 // ---------- App updates: check for a newer published version, reload without closing Telegram ----------
-const APPV='2026-12-09.4';
+const APPV='2026-12-09.5';
 async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
 function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);
