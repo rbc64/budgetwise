@@ -1,0 +1,12 @@
+{
+  // Budget Wise server. Deployed by Cloudflare Workers Builds from this folder.
+  // The bot token is NOT here: it is the BOT_TOKEN secret, set in the Cloudflare dashboard.
+  "name": "budgetwise-api",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "kv_namespaces": [{ "binding": "BW", "id": "439f099f946547e18cfae55633ad8f62" }],
+  "vars": { "APP_URL": "https://rbc64.github.io/budgetwise/" },
+  "triggers": { "crons": ["0 7 * * *"] },
+  "observability": { "enabled": true }
+}
