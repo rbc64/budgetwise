@@ -85,6 +85,69 @@ export default {
     try {
       if (req.method === 'GET' && url.pathname === '/') return new Response('Budget Wise server is running.', { headers: CORS });
 
+      if (req.method === 'GET' && url.pathname === '/search') {
+        // Company search. m = NGX | GSE | ANY. Returns [{key, code, name, exch}] where key is what /quote accepts.
+        const q = (url.searchParams.get('q') || '').trim().slice(0, 40), m = (url.searchParams.get('m') || 'ANY').toUpperCase();
+        if (q.length < 2) return json({ results: [] });
+        const results = [];
+        if (m === 'NGX' || m === 'GSE') {
+          const ex = m === 'NGX' ? 'NSENG' : 'GSE';
+          try {
+            const r = await fetch(`https://symbol-search.tradingview.com/symbol_search/v3/?text=${encodeURIComponent(q)}&exchange=${ex}&lang=en&search_type=stocks&domain=production`,
+              { headers: { 'User-Agent': 'Mozilla/5.0', Origin: 'https://www.tradingview.com', Referer: 'https://www.tradingview.com/' } });
+            const j = await r.json();
+            for (const s of (j.symbols || []).slice(0, 15)) {
+              const code = String(s.symbol || '').replace(/<\/?em>/g, ''), name = String(s.description || '').replace(/<\/?em>/g, '');
+              results.push({ key: `tv:${ex}:${code}`, code, name, exch: m });
+            }
+          } catch (e) {}
+          // Fallback: try the text itself as a ticker code.
+          if (!results.length && /^[A-Za-z0-9.]{2,12}$/.test(q)) results.push({ key: `tv:${ex}:${q.toUpperCase()}`, code: q.toUpperCase(), name: 'Ticker ' + q.toUpperCase(), exch: m, guess: true });
+        } else {
+          try {
+            const r = await fetch(`https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=12&newsCount=0`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+            const j = await r.json();
+            for (const s of (j.quotes || []).filter(x => x.symbol && ['EQUITY', 'ETF', 'MUTUALFUND', 'CRYPTOCURRENCY', 'INDEX'].includes(x.quoteType)).slice(0, 12))
+              results.push({ key: 'y:' + s.symbol, code: s.symbol, name: s.longname || s.shortname || s.symbol, exch: s.exchDisp || s.exchange || '' });
+          } catch (e) {}
+        }
+        return json({ results });
+      }
+
+      if (req.method === 'GET' && url.pathname === '/quote') {
+        // Public market prices. s = comma list of "tv:EXCHANGE:CODE" (NGX = NSENG, Ghana = GSE) or "y:SYMBOL" (Yahoo, e.g. AAPL, VOD.L).
+        const syms = [...new Set((url.searchParams.get('s') || '').split(',').map(x => x.trim()).filter(Boolean))].slice(0, 40);
+        if (!syms.length) return json({ quotes: {} });
+        const cache = caches.default, key = new Request('https://quote.cache/' + encodeURIComponent(syms.slice().sort().join(',')));
+        const hit = await cache.match(key);
+        if (hit) return new Response(hit.body, { headers: { 'Content-Type': 'application/json', ...CORS } });
+        const quotes = {};
+        const tv = syms.filter(s => s.startsWith('tv:')).map(s => s.slice(3).toUpperCase());
+        if (tv.length) {
+          try {
+            const r = await fetch('https://scanner.tradingview.com/global/scan', { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' },
+              body: JSON.stringify({ symbols: { tickers: tv }, columns: ['close', 'currency', 'description', 'change'] }) });
+            const j = await r.json();
+            for (const row of j.data || []) { const [p, c, d, ch] = row.d; if (p != null) quotes['tv:' + row.s] = { price: p, cur: c, name: d, change: ch, src: 'TradingView' }; }
+          } catch (e) {}
+        }
+        for (const s of syms.filter(s => s.startsWith('y:') || (s.startsWith('tv:') && !quotes[s.toUpperCase().replace(/^TV:/, 'tv:')]))) {
+          let ysym = s.startsWith('y:') ? s.slice(2) : null;
+          if (!ysym) continue;
+          try {
+            const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ysym)}?range=1d&interval=1d`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+            const m = (await r.json()).chart.result[0].meta, pc = m.chartPreviousClose || m.previousClose;
+            quotes[s] = { price: m.regularMarketPrice, cur: m.currency, name: m.longName || m.shortName || ysym, change: pc ? (m.regularMarketPrice / pc - 1) * 100 : null, src: 'Yahoo Finance' };
+          } catch (e) {}
+        }
+        // Return under the exact keys the app asked for (tv keys are upper-cased after the prefix).
+        const out = {};
+        for (const s of syms) { const k = s.startsWith('tv:') ? 'tv:' + s.slice(3).toUpperCase() : s; if (quotes[k]) out[s] = quotes[k]; }
+        const res = new Response(JSON.stringify({ quotes: out, at: Date.now() }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=300', ...CORS } });
+        await cache.put(key, res.clone());
+        return res;
+      }
+
       if (req.method === 'GET' && url.pathname === '/photo') {
         const u = await verify(url.searchParams.get('init'), env.BOT_TOKEN);
         if (!u) return json({ error: 'not signed in' }, 401);
