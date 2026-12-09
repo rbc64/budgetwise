@@ -9,6 +9,7 @@
    PICTURE: the working ledger and its five summary figures. COLOUR and TYPE: white, ink, one deep teal, red for over; Caslon titles, Inter figures.
    LAYOUT: controls, figures, category bars, then the ledger by category, tools and history last. */
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e6eded);--mut:light-dark(#5b626d,#93a4a6);--rule:light-dark(#dde2e5,#23343a);--panel:light-dark(#f3f6f6,#132024);--field:light-dark(#fff,#0f1a1d);--teal:light-dark(#0b5d63,#5fc2c4);--on:light-dark(#fff,#04211f);--over:light-dark(#b3261e,#ff8f84)}
+:root{--c0:light-dark(#0b7a75,#4fd1c5);--c1:light-dark(#b86e00,#f6b547);--c2:light-dark(#d9480f,#ff8a5c);--c3:light-dark(#1c64d1,#6aa6ff);--c4:light-dark(#7b3fe4,#b48cff);--c5:light-dark(#2b8a3e,#69db7c);--c6:light-dark(#c2255c,#f783ac);--c7:light-dark(#495057,#adb5bd);--onc:light-dark(#fff,#0d1416)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
@@ -38,10 +39,12 @@ h1{font-size:clamp(32px,5vw,48px);margin-bottom:8px}
 <style>
 .tabs{display:flex;gap:8px;max-width:1240px;margin:0 auto;padding:12px max(5vw,16px) 0;position:sticky;top:0;z-index:6;background:var(--bg)}
 .tab{height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--rule);background:none;font-weight:600;font-size:15px}
-.tab[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-body[data-tab=inv] .pb{display:none}body:not([data-tab=inv]) .pi{display:none}
+.tab[aria-current=true]{background:var(--tc,var(--ink));color:var(--onc);border-color:var(--tc,var(--ink))}
+.tab[data-tab=budget]{--tc:var(--c0)}.tab[data-tab=owe]{--tc:var(--c1)}.tab[data-tab=inv]{--tc:var(--c4)}
+body:not([data-tab=budget]) .pb{display:none}body:not([data-tab=inv]) .pi{display:none}body:not([data-tab=owe]) .po{display:none}
+.tabs{overflow-x:auto}.tab{flex:none}
 </style>
-<nav class="tabs" aria-label="Sections"><button class="tab" data-tab="budget" aria-current="true">Budget</button><button class="tab" data-tab="inv" aria-current="false">Invoices</button></nav>
+<nav class="tabs" aria-label="Sections"><button class="tab" data-tab="budget" aria-current="true">Budget</button><button class="tab" data-tab="owe" aria-current="false">Owed to me</button><button class="tab" data-tab="inv" aria-current="false">Invoices</button></nav>
 <header class="band top pb">
   <div><h1 id="title">Monthly ledger</h1><p class="mut" style="margin:0">Budgeted against actual, everything in Ghana cedis.</p><p class="status" id="status">Loading…</p></div>
   <div class="ctl">
@@ -55,17 +58,22 @@ body[data-tab=inv] .pb{display:none}body:not([data-tab=inv]) .pi{display:none}
 
 <style>
 .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
-.kpi{background:var(--bg);padding:16px 18px}
-.kpi.lead{background:var(--teal);color:var(--on)}.kpi.lead.bad{background:var(--over)}
+.kpi{background:var(--bg);background:color-mix(in srgb,var(--k,var(--bg)) 11%,var(--bg));padding:16px 18px}.kpi h3{color:var(--k,inherit)}
+.kpis .kpi:nth-child(1){--k:var(--c3)}.kpis .kpi:nth-child(2){--k:var(--c1)}.kpis .kpi:nth-child(4){--k:var(--c5)}.kpis .kpi:nth-child(5){--k:var(--c4)}
+.ikp>div:nth-child(2){background:color-mix(in srgb,var(--c2) 11%,var(--bg))}.ikp>div:nth-child(3){background:color-mix(in srgb,var(--c5) 11%,var(--bg))}
+.po .ikp>div:first-child{background:var(--c1);color:var(--onc)}.po .ikp>div:nth-child(2){background:color-mix(in srgb,var(--over) 12%,var(--bg))}
+.pi .ikp>div:first-child{background:var(--c4);color:var(--onc)}
+.kpi.lead{background:var(--teal);color:var(--on)}.kpi.lead h3{color:inherit}.kpi.lead.bad{background:var(--over)}
 .kpi h3{margin:0;font-size:13px;font-weight:500;opacity:.8}
 .kv{font-size:clamp(22px,2.6vw,30px);font-weight:700;line-height:1.2;white-space:nowrap;margin:4px 0 2px;overflow:hidden;text-overflow:ellipsis}
 .ks{font-size:13px;opacity:.8}
-@media(max-width:1000px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.lead{grid-column:1/-1}}
+@media(max-width:1000px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.lead{grid-column:1/-1}.kpis .kv,.ikp .kv{font-size:clamp(17px,4.6vw,30px)}.kpi{padding:14px}}
 .bars{margin-top:26px}.bars h2{font-size:22px;margin-bottom:8px}
 .bar{display:grid;grid-template-columns:190px minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}
 .track{height:12px;border-radius:6px;background:var(--panel);position:relative;overflow:hidden}
 .track b,.track i{position:absolute;inset:0 auto 0 0;border-radius:6px;transition:width .45s ease}
-.track b{background:var(--rule)}.track i{background:var(--teal)}.track i.over{background:var(--over)}
+.track b{background:color-mix(in srgb,var(--c,var(--teal)) 22%,var(--bg))}.track i{background:var(--c,var(--teal))}
+.bar>span:first-child::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c,var(--teal));margin-right:8px}.track i.over{background:var(--over)}
 .bar .num{font-size:14px;white-space:nowrap;text-align:right}
 @media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr) auto}.track{grid-column:1/-1;grid-row:2}}
 </style>
@@ -84,6 +92,12 @@ body[data-tab=inv] .pb{display:none}body:not([data-tab=inv]) .pi{display:none}
 .cat{margin-top:34px}
 .ch{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;justify-content:space-between;padding-bottom:10px;border-bottom:2px solid var(--ink)}
 .ch h2{font-size:24px}.ch p{margin:2px 0 0;font-size:14px;color:var(--mut)}
+.cat .ch{border-bottom:0;border-left:6px solid var(--c,var(--ink));background:var(--panel);background:color-mix(in srgb,var(--c,var(--ink)) 13%,var(--bg));padding:14px 16px;border-radius:10px;margin-bottom:4px}
+.cat .ch h2{color:var(--c,var(--ink))}.cat .lnk:not(.dz){color:var(--c,var(--teal))}
+.cat .chk input:checked+.box{background:var(--c,var(--teal));border-color:var(--c,var(--teal))}.cat .done .name{color:var(--c,var(--teal))}
+.cat .addrow{border-color:var(--c,var(--rule));color:var(--c,var(--ink))}.cat .row{border-bottom-color:color-mix(in srgb,var(--c,var(--rule)) 25%,var(--rule))}
+.sw{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 14px}.sw label{position:relative;width:40px;height:40px}.sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.sw span{display:block;width:40px;height:40px;border-radius:50%;background:var(--c);pointer-events:none}.sw input:checked+span{outline:3px solid var(--ink);outline-offset:3px}.sw input:focus-visible+span{outline:3px solid var(--teal);outline-offset:3px}
 .sub{font-size:14px;white-space:nowrap}
 .row{display:grid;grid-template-columns:44px minmax(0,1.6fr) repeat(2,minmax(0,1fr)) 130px 40px;gap:8px 14px;align-items:end;padding:12px 0;border-bottom:1px solid var(--rule)}
 .owe .row{grid-template-columns:44px minmax(0,1.4fr) repeat(3,minmax(0,1fr)) 130px 40px}
@@ -169,7 +183,8 @@ th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mut
 .irow{display:grid;grid-template-columns:120px minmax(0,1fr) 110px 130px 90px;gap:4px 14px;align-items:center;width:100%;min-height:56px;padding:10px 4px;border:0;border-bottom:1px solid var(--rule);background:none;text-align:left;font-size:15px}
 .irow:hover{background:var(--panel)}.ino{font-weight:700}.icl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.idt{color:var(--mut);font-size:14px}.iam{text-align:right;font-weight:600;white-space:nowrap}
 .chip{justify-self:end;display:inline-block;padding:3px 10px;border-radius:12px;font-size:13px;font-weight:600;white-space:nowrap;border:1px solid var(--rule);color:var(--mut)}
-.chip.paid{background:var(--teal);border-color:var(--teal);color:var(--on)}.chip.late{border-color:var(--over);color:var(--over)}.chip.sent{border-color:var(--ink);color:var(--ink)}
+.chip.paid{background:var(--teal);border-color:var(--teal);color:var(--on)}.chip.late{border-color:var(--over);color:var(--over)}.chip.sent{border-color:var(--ink);color:var(--ink)}.chip.pend{border-color:var(--teal);color:var(--teal)}
+.oln{grid-template-columns:minmax(0,1fr) auto 40px!important;align-items:center}.oln .la{padding:0}
 @media(max-width:640px){.ikp{grid-template-columns:1fr 1fr}.ikp>div:first-child{grid-column:1/-1}
  .irow{grid-template-columns:minmax(0,1fr) auto}.ino{grid-column:1}.chip{grid-column:2;grid-row:1}.icl{grid-column:1}.iam{grid-column:2;grid-row:2}.idt{grid-column:1/-1}}
 .biz{margin-top:30px;border:1px solid var(--rule);border-radius:10px;padding:4px 16px}
@@ -192,6 +207,19 @@ th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mut
 .ebtns{margin-top:22px;padding-top:18px;border-top:1px solid var(--rule)}.btn.dz{color:var(--over)}
 .iempty{padding:28px 0;color:var(--mut)}
 </style>
+<section class="band po">
+  <div id="ohome">
+    <div class="ih"><div><h1>Owed to me</h1><p class="mut">Money people owe you, and what they have paid back so far.</p></div><button class="btn pri" id="oNew">+ Add money owed</button></div>
+    <div class="ikp">
+      <div><h3>Still owed to you</h3><div class="kv" id="oOut"></div><div class="ks" id="oOutS"></div></div>
+      <div><h3>Overdue</h3><div class="kv" id="oLate"></div></div>
+      <div><h3>Paid back this month</h3><div class="kv" id="oMo"></div></div>
+    </div>
+    <p class="note" id="oInv"></p>
+    <div id="olist"></div>
+  </div>
+  <div id="oed" hidden></div>
+</section>
 <section class="band pi">
   <div id="ihome">
     <div class="ih"><div><h1>Invoices</h1><p class="mut">Make an invoice, then open it as a PDF to send to your client.</p></div><button class="btn pri" id="iNew">+ New invoice</button></div>
@@ -254,12 +282,13 @@ const STARTER=[
  {k:'recv',t:'Money paid back to me',d:'Loans people repay you. Counts as money in, not spending.',cur:'GHS',flow:'in',owed:1}];
 const CATS=LEGACY,legacy=()=>LEGACY.map(c=>({...c})),starter=()=>STARTER.map(c=>({...c}));
 const catOf=k=>(S.cats||CATS).find(c=>c.k===k);
+const colOf=c=>{const i=(S.cats||[]).indexOf(c);return Number.isInteger(c.col)?c.col:(i<0?0:i)%8};
 const uid=()=>Math.random().toString(36).slice(2,10);
 const mk=(name,cat,cur,budget,custom=false)=>({id:uid(),name,cat,cur,budget,actual:null,used:false,custom,owed:null});
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const fresh=()=>({v:1,month:ym(new Date()),rate:11.6,rateMode:'auto',live:null,fee:0,income:0,items:[],cats:starter(),history:[],
- inv:{biz:{name:'',phone:'',email:'',addr:'',pay:'',notes:'Thank you for your business.',prefix:'INV-'},next:1,list:[]}});
-const up=r=>{const f=fresh(),ri=r.inv||{};return{...f,...r,cats:Array.isArray(r.cats)&&r.cats.length?r.cats:legacy(),inv:{...f.inv,...ri,biz:{...f.inv.biz,...(ri.biz||{})},list:Array.isArray(ri.list)?ri.list:[]}}};
+ inv:{biz:{name:'',phone:'',email:'',addr:'',pay:'',notes:'Thank you for your business.',prefix:'INV-'},next:1,list:[]},owed:[]});
+const up=r=>{const f=fresh(),ri=r.inv||{};return{...f,...r,cats:Array.isArray(r.cats)&&r.cats.length?r.cats:legacy(),inv:{...f.inv,...ri,biz:{...f.inv.biz,...(ri.biz||{})},list:Array.isArray(ri.list)?ri.list:[]},owed:Array.isArray(r.owed)?r.owed:[]}};
 const TG=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)?Telegram.WebApp:null;
 const CS=TG&&TG.isVersionAtLeast&&TG.isVersionAtLeast('6.9')?TG.CloudStorage:null;
 const OWNER=null; // optional: put your numeric Telegram ID here to lock the app to your account
@@ -324,10 +353,10 @@ function refreshRow(row,i){const c=catOf(i.cat),m=row.querySelector('.meta'),vr=
  if(c.flow==='out'){vr.textContent=Math.abs(d)<.005?'On budget':gh(Math.abs(d))+(d>0?' under':' over');vr.className='var '+(d<-.004?'over':'under')}
  else{vr.textContent=Math.abs(d)<.005?'In full':gh(Math.abs(d))+(d>0?' short':' extra');vr.className='var '+(d>.004?'over':'under')}}
 
-function renderLedger(){$('hint').textContent=S.items.length?'':'Add your own items to each section. Use Rename or Remove section to make the sections fit your life; everything saves as you type.';
+function renderLedger(){S.cats.forEach((c,i)=>{if(!Number.isInteger(c.col))c.col=i%8});$('hint').textContent=S.items.length?'':'Add your own items to each section. Use Rename or Remove section to make the sections fit your life; everything saves as you type.';
  $('ledger').innerHTML=S.cats.map(c=>{const its=S.items.filter(i=>i.cat===c.k),k=esc(c.k);
- return `<section class="cat${c.owed?' owe':''}" data-cat="${k}"><div class="ch"><div><h2>${esc(c.t)}</h2><p>${esc(c.d||(c.flow==='in'?'Money in, not spending.':''))}</p></div>
- <div class="chr"><div class="sub" data-sub="${k}"></div><div class="cact"><button class="lnk" data-ren="${k}">Rename</button><button class="lnk dz" data-cdel="${k}">Remove section</button></div></div></div>
+ return `<section class="cat${c.owed?' owe':''}" data-cat="${k}" style="--c:var(--c${colOf(c)})"><div class="ch"><div><h2>${esc(c.t)}</h2><p>${esc(c.d||(c.flow==='in'?'Money in, not spending.':''))}</p></div>
+ <div class="chr"><div class="sub" data-sub="${k}"></div><div class="cact"><button class="lnk" data-ren="${k}">Edit</button><button class="lnk dz" data-cdel="${k}">Remove section</button></div></div></div>
  ${its.length?its.map(i=>rowHTML(i,c)).join(''):`<p class="empty">Nothing here yet.</p>`}
  <button class="btn addrow" data-add="${k}">+ Add ${c.flow==='in'?'entry':c.k==='debt'?'debt payment':'item'}</button></section>`}).join('')
  +`<div class="newsec"><button class="btn pri" data-newsec="1">+ Add section</button><span class="mut">For a new kind of cost, such as transport or school fees.</span></div>`;
@@ -343,7 +372,7 @@ function summary(){const t=totals(),dv=t.ob-t.oa;
  $('kLeft').className='kv'+(inc&&inc+t.ia-t.oa<0?' over':'');
 const max=Math.max(1,...S.cats.map(c=>Math.max(t.cat[c.k].b,t.cat[c.k].a)));
  $('bars').innerHTML=S.cats.map(c=>{const x=t.cat[c.k],o=c.flow==='out'&&x.a>x.b+.004;
-  return `<div class="bar"><span>${esc(c.t)}</span><div class="track"><b style="width:${x.b/max*100}%"></b><i class="${o?'over':''}" style="width:${x.a/max*100}%"></i></div><span class="num">${gh(x.a)} <span class="mut">of ${gh(x.b)}</span></span></div>`}).join('');
+  return `<div class="bar" style="--c:var(--c${colOf(c)})"><span>${esc(c.t)}</span><div class="track"><b style="width:${x.b/max*100}%"></b><i class="${o?'over':''}" style="width:${x.a/max*100}%"></i></div><span class="num">${gh(x.a)} <span class="mut">of ${gh(x.b)}</span></span></div>`}).join('');
  document.querySelectorAll('[data-sub]').forEach(el=>{const x=t.cat[el.dataset.sub];el.textContent=`${gh(x.a)} of ${gh(x.b)}`});
  $('title').textContent=mLabel(S.month)}
 
@@ -352,7 +381,7 @@ function renderHist(){const h=S.history||[];
   return `<tr><td>${esc(mLabel(r.month))}</td><td>${gh(r.bud)}</td><td>${gh(r.act)}</td><td class="${d<0?'over':'under'}">${gh(d)}</td><td>${gh(r.recv)}</td><td>${esc(Number(r.rate).toFixed(2))}</td><td><button class="del" data-hdel="${ix}" aria-label="Remove month">×</button></td></tr>`}).join('')}</tbody></table>`
   :'<p>Months you close appear here with their totals.</p>'}
 
-function renderAll(){$('month').value=S.month;$('rate').value=S.rate;$('fee').value=S.fee||'';$('income').value=S.income||'';renderLedger();summary();renderHist();renderInv()}
+function renderAll(){$('month').value=S.month;$('rate').value=S.rate;$('fee').value=S.fee||'';$('income').value=S.income||'';renderLedger();summary();renderHist();renderInv();renderOwed()}
 const refreshAll=()=>{document.querySelectorAll('.row').forEach(r=>refreshRow(r,find(r.dataset.id)));summary()};
 
 const L=$('ledger');
@@ -417,9 +446,11 @@ function secDialog(c){const ed=!!c;
  <label class="opt"><input type="radio" name="sc" value="GHS" checked> Items in GH¢</label>
  <label class="opt"><input type="radio" name="sc" value="USD"> Items in US dollars</label>`}
  <label class="opt"><input type="checkbox" id="so"${ed&&c.owed?' checked':''}> Track a balance owed for each item</label>
+ <p style="margin:8px 0 0">Colour</p><div class="sw">${[0,1,2,3,4,5,6,7].map(n=>`<label><input type="radio" name="scol" value="${n}"${(ed?colOf(c):S.cats.length%8)===n?' checked':''} aria-label="Colour ${n+1}"><span style="--c:var(--c${n})"></span></label>`).join('')}</div>
  <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>${ed?'Save':'Add section'}</button></div>`,()=>{
   const t=$('sn').value.trim()||'New section',d=$('sd').value.trim(),o=$('so').checked?1:0;
-  if(ed){c.t=t;c.d=d;c.owed=o}else{const q=n=>document.querySelector(`input[name=${n}]:checked`).value;S.cats.push({k:'c'+uid(),t,d,cur:q('sc'),flow:q('sf'),owed:o})}
+  const col=+document.querySelector('input[name=scol]:checked').value;
+  if(ed){c.t=t;c.d=d;c.owed=o;c.col=col}else{const q=n=>document.querySelector(`input[name=${n}]:checked`).value;S.cats.push({k:'c'+uid(),t,d,cur:q('sc'),flow:q('sf'),owed:o,col})}
   renderLedger();summary();save();toast(ed?'Section updated':`Added ${t}`)},ed?'Save':'Add section');
  setTimeout(()=>{const n=$('sn');n&&n.focus()},50)}
 const nextM=m=>{const[y,mo]=m.split('-').map(Number);return ym(new Date(y,mo,1))};
@@ -529,9 +560,66 @@ function openPdf(x){const b=S.inv.biz,lines=x.lines.filter(l=>(l.d||'').trim()||
  if(!b.name)toast('Tip: add your business name under Your business details');
  if(TG){try{TG.openLink(url);return}catch(e){}}
  const w=window.open(url,'_blank');if(!w)location.href=url}
+
+// ---------- Owed to me ----------
+let curOw=null;
+const getOw=()=>S.owed.find(x=>x.id===curOw);
+const paidOf=x=>(x.pays||[]).reduce((a,p)=>a+(+p.amt||0),0);
+const balOf=x=>Math.max(0,(+x.amount||0)-paidOf(x));
+function oStat(x){const pd=paidOf(x);if(x.off)return['Written off','draft'];if((+x.amount||0)>0&&pd>=(+x.amount||0)-.004)return['Paid','paid'];
+ if(x.due&&x.due<today())return['Overdue','late'];return pd>0?['Part paid','sent']:['Pending','pend']}
+function renderOwed(){if(curOw&&!getOw())curOw=null;$('ohome').hidden=!!curOw;$('oed').hidden=!curOw;if(curOw)renderOEd();else renderOList()}
+function renderOList(){const mo=today().slice(0,7);let out=0,n=0,late=0,mon=0;
+ for(const x of S.owed){const[,k]=oStat(x);for(const p of x.pays||[])if((p.date||'').slice(0,7)===mo)mon+=toG(+p.amt||0,x.cur);
+  if(k==='paid'||x.off)continue;const b=toG(balOf(x),x.cur);out+=b;n++;if(k==='late')late+=b}
+ $('oOut').textContent=gh(out);$('oOutS').textContent=n?`${n} ${n>1?'people or debts':'debt'} open`:'Nobody owes you right now';$('oLate').textContent=gh(late);$('oMo').textContent=gh(mon);
+ let ui=0,uiN=0;for(const x of S.inv.list)if(x.status==='sent'){ui+=toG(invTot(x).total,x.cur);uiN++}
+ $('oInv').textContent=uiN?`Plus ${gh(ui)} on ${uiN} unpaid invoice${uiN>1?'s':''} in the Invoices tab.`:'';
+ const open=S.owed.filter(x=>{const k=oStat(x)[1];return k!=='paid'&&!x.off}).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
+ const done=S.owed.filter(x=>!open.includes(x)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ const row=x=>{const[lb,k]=oStat(x);return `<button class="irow" data-oopen="${esc(x.id)}"><span class="ino">${esc(x.who||'Someone')}</span><span class="icl">${esc(x.what||'')}</span><span class="idt">${x.due?'Due '+esc(dLabel(x.due)):esc(dLabel(x.date))}</span><span class="iam">${fm(k==='paid'?(+x.amount||0):balOf(x),x.cur)}</span><span class="chip ${k}">${lb}</span></button>`};
+ $('olist').innerHTML=(open.length?open.map(row).join(''):`<p class="iempty">Nothing outstanding. Tap <b>Add money owed</b> when you lend money or someone owes you.</p>`)
+  +(done.length?`<h2 style="font-size:20px;margin:28px 0 6px">Settled</h2>${done.map(row).join('')}`:'')}
+function renderOEd(){const x=getOw(),[lb,k]=oStat(x),F=(key,label,extra='')=>`<label class="f">${label}<input data-ok2="${key}" value="${esc(v(x[key]))}"${extra}></label>`;
+ const pays=(x.pays||[]).map((p,i)=>`<div class="ln oln" data-pi="${i}"><span>${esc(dLabel(p.date))}</span><span class="la">${fm(+p.amt||0,x.cur)}</span><button class="del" data-oact="rmpay" aria-label="Remove payment">×</button></div>`).join('');
+ $('oed').innerHTML=`<div class="edtop"><button class="lnk" data-oact="back">← Everyone who owes you</button><span class="chip ${k}">${lb}</span></div>
+ <div class="egrid">${F('who','Who owes you')}${F('contact','Phone (optional)',' inputmode="tel"')}<label class="f wide">What it’s for<input data-ok2="what" value="${esc(x.what||'')}" placeholder="For example: loan, or the video edit for his church"></label></div>
+ <div class="egrid">${F('amount','Amount owed',' inputmode="decimal"')}
+  <label class="f">Currency<select data-ok2="cur"><option value="GHS"${x.cur==='GHS'?' selected':''}>GH¢ cedis</option><option value="USD"${x.cur==='USD'?' selected':''}>US dollars</option></select></label>
+  ${F('date','Date',' type="date"')}${F('due','Promised to pay by',' type="date"')}</div>
+ <label class="f wide">Notes<textarea data-ok2="notes">${esc(x.notes||'')}</textarea></label>
+ <h2>Payments received</h2>${pays||'<p class="mut">No payments yet.</p>'}
+ <div class="tots" id="otot"></div>
+ <div class="btns ebtns">${k==='paid'?'':'<button class="btn pri" data-oact="pay">Record a payment</button><button class="btn" data-oact="full">Mark fully paid</button>'}
+ <button class="btn" data-oact="off">${x.off?'Reopen':'Write off'}</button><button class="btn dz" data-oact="del">Delete</button></div>`;
+ refreshOTot()}
+function refreshOTot(){const x=getOw();if(!x)return;$('otot').innerHTML=`<div><span>Owed</span><span>${fm(+x.amount||0,x.cur)}</span></div><div><span>Paid back</span><span>${fm(paidOf(x),x.cur)}</span></div><div class="gt"><span>${x.off?'Written off':'Still owed'}</span><span>${fm(balOf(x),x.cur)}</span></div>`;
+ $('oed').querySelector('.chip').textContent=oStat(x)[0];$('oed').querySelector('.chip').className='chip '+oStat(x)[1]}
+function payDialog(x,full){const ins=S.cats.filter(c=>c.flow==='in'),bal=+balOf(x).toFixed(2);
+ dialog(`<h2>${full?'Mark fully paid':'Record a payment'}</h2><p>${esc(x.who||'They')} still owe${x.who?'s':''} ${fm(bal,x.cur)}.</p>
+ <label class="fl">Amount paid<input id="pAmt" inputmode="decimal" value="${bal}"${full?' readonly':''}></label>
+ <label class="fl">Date<input id="pDt" type="date" value="${today()}"></label>
+ ${ins.length?`<label class="opt"><input type="checkbox" id="pAdd" checked> Add it to this month’s budget as money in</label><label class="fl">Section<select id="pSec">${ins.map(c=>`<option value="${esc(c.k)}"${c.k==='recv'?' selected':''}>${esc(c.t)}</option>`).join('')}</select></label>`:''}
+ <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Save payment</button></div>`,()=>{
+  const a=num($('pAmt').value);if(!(a>0)){toast('Enter the amount paid');return}const d=$('pDt').value||today();
+  (x.pays=x.pays||[]).push({amt:+a.toFixed(2),date:d});
+  if(ins.length&&$('pAdd').checked)S.items.push({...mk(`${x.who||'Repayment'}${x.what?' · '+x.what:''}`,$('pSec').value,x.cur,+a.toFixed(2),true),actual:+a.toFixed(2),used:true});
+  renderLedger();summary();renderOwed();save();toast(balOf(x)<.005?`${x.who||'Debt'} fully paid`:`Payment saved. ${fm(balOf(x),x.cur)} still owed`)},'Save payment');
+ if(!full)setTimeout(()=>{const i=$('pAmt');i&&i.select()},50)}
+$('oNew').onclick=()=>{const d=today(),x={id:uid(),who:'',contact:'',what:'',amount:null,cur:'GHS',date:d,due:'',notes:'',pays:[],off:false};S.owed.push(x);curOw=x.id;renderOwed();save();window.scrollTo(0,0);
+ const w=document.querySelector('#oed [data-ok2=who]');w&&w.focus({preventScroll:true})};
+$('olist').addEventListener('click',e=>{const b=e.target.closest('[data-oopen]');if(!b)return;curOw=b.dataset.oopen;renderOwed();window.scrollTo(0,0)});
+const OE=$('oed');
+OE.addEventListener('input',e=>{const el=e.target,k=el.dataset.ok2,x=getOw();if(!k||!x)return;x[k]=k==='amount'?num(el.value):el.value;refreshOTot();save()});
+OE.addEventListener('click',e=>{const b=e.target.closest('[data-oact]');if(!b)return;const x=getOw(),a=b.dataset.oact;
+ if(a==='back'){if(!x.who&&!x.amount&&!(x.pays||[]).length)S.owed=S.owed.filter(y=>y!==x);curOw=null;renderOwed();save();return}
+ if(a==='pay'||a==='full'){if(!(+x.amount>0)){toast('Enter the amount owed first');return}payDialog(x,a==='full');return}
+ if(a==='rmpay'){snap();x.pays.splice(+b.closest('[data-pi]').dataset.pi,1);renderOwed();save();toast('Payment removed. It stays in the budget until you remove it there.',true);return}
+ if(a==='off'){x.off=!x.off;renderOwed();save();toast(x.off?'Written off: no longer counted as owed':'Reopened');return}
+ if(a==='del')dialog(`<h2>Delete this?</h2><p>${esc(x.who||'This entry')} and its payment history will be removed. You can undo straight after.</p><div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Delete</button></div>`,()=>{snap();S.owed=S.owed.filter(y=>y!==x);curOw=null;renderOwed();save();toast('Deleted',true)},'Delete')});
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>setTab(t.dataset.tab));
 function setTab(k){document.body.dataset.tab=k;document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-current',String(t.dataset.tab===k)));try{localStorage.setItem('bw-tab',k)}catch(e){}window.scrollTo(0,0)}
-try{setTab(localStorage.getItem('bw-tab')==='inv'?'inv':'budget')}catch(e){setTab('budget')}
+try{const t=localStorage.getItem('bw-tab');setTab(['inv','owe'].includes(t)?t:'budget')}catch(e){setTab('budget')}
 
 let blocked=false;
 if(TG){try{TG.ready();TG.expand()}catch(e){}
