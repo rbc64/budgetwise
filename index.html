@@ -43,10 +43,10 @@ h1{font-size:clamp(32px,5vw,48px);margin-bottom:8px}
 .tab[aria-current=true]{background:var(--tc,var(--ink));color:var(--onc);border-color:var(--tc,var(--ink))}
 .tab[data-tab=budget]{--tc:var(--c0)}.tab[data-tab=owe]{--tc:var(--c1)}.tab[data-tab=inv]{--tc:var(--c4)}
 body:not([data-tab=budget]) .pb{display:none}body:not([data-tab=inv]) .pi{display:none}body:not([data-tab=owe]):not([data-tab=iowe]) .po{display:none}.tab[data-tab=iowe]{--tc:var(--c2)}
-body[data-tab=iowe] .po .ikp>div:first-child{background:var(--c2)}body:not([data-tab=goal]) .pg{display:none}.tab[data-tab=goal]{--tc:var(--c5)}
+body[data-tab=iowe] .po .ikp>div:first-child{background:var(--c2)}body:not([data-tab=goal]) .pg{display:none}.tab[data-tab=goal]{--tc:var(--c5)}body:not([data-tab=cash]) .pc{display:none}.tab[data-tab=cash]{--tc:var(--c3)}body:not([data-tab=invest]) .pv{display:none}.tab[data-tab=invest]{--tc:var(--c6)}
 .tabs{overflow-x:auto}.tab{flex:none}
 </style>
-<nav class="tabs" aria-label="Sections"><button class="tab" data-tab="budget" aria-current="true">Budget</button><button class="tab" data-tab="owe" aria-current="false">Owed to me</button><button class="tab" data-tab="iowe" aria-current="false">I owe</button><button class="tab" data-tab="inv" aria-current="false">Invoices</button><button class="tab" data-tab="goal" aria-current="false">Goals</button></nav>
+<nav class="tabs" aria-label="Sections"><button class="tab" data-tab="budget" aria-current="true">Budget</button><button class="tab" data-tab="owe" aria-current="false">Owed to me</button><button class="tab" data-tab="iowe" aria-current="false">I owe</button><button class="tab" data-tab="inv" aria-current="false">Invoices</button><button class="tab" data-tab="goal" aria-current="false">Goals</button><button class="tab" data-tab="cash" aria-current="false">Cash position</button><button class="tab" data-tab="invest" aria-current="false">Investments</button></nav>
 <header class="band top pb">
   <div><h1 id="title">Monthly ledger</h1><p class="mut" style="margin:0">Budgeted against actual, everything in Ghana cedis.</p><p class="status" id="status">Loading…</p><p class="upd" id="updBar"><span id="updMsg"></span><button class="lnk" id="upd">Update app</button></p></div>
   <div class="ctl">
@@ -238,6 +238,35 @@ body:not([data-tab=budget]) .fab{display:none}
   <div class="ih"><div><h1>Savings goals</h1><p class="mut">Put money aside for something and watch it fill up.</p></div><button class="btn pri" id="gNew">+ New goal</button></div>
   <div class="gl" id="glist"></div>
 </section>
+<style>
+.cp-hero{border-radius:14px;padding:20px;background:var(--c3);color:var(--onc);display:grid;gap:4px;margin:20px 0}
+.cp-hero h3{margin:0;font-size:14px;font-weight:500;opacity:.9}.cp-hero .big{font-size:clamp(32px,8vw,48px);font-weight:700;line-height:1.1;white-space:nowrap}.cp-hero.neg{background:var(--over)}
+.cp-eq{display:grid;gap:6px;font-size:15px;max-width:520px}.cp-eq div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--rule)}.cp-eq span:last-child{white-space:nowrap;font-weight:600}
+.cp-eq .gt{border-bottom:0;border-top:2px solid var(--ink);font-size:18px;font-weight:700}
+.acc{display:grid;grid-template-columns:minmax(0,1.4fr) 96px minmax(0,1fr) 40px;gap:8px;align-items:end;padding:8px 0;border-bottom:1px solid var(--rule)}
+.acc input,.acc select{height:44px;border:1px solid var(--rule);border-radius:8px;background:var(--field);color:var(--ink);padding:0 10px;font-size:16px;width:100%}.acc .ab{text-align:right}
+.acc label{display:grid;gap:4px;font-size:13px;color:var(--mut)}.acc .au{grid-column:1/-1;font-size:13px;color:var(--mut);margin-top:-2px}
+@media(max-width:600px){.acc{grid-template-columns:minmax(0,1fr) 90px 40px}.acc .an{grid-column:1/3}.acc .ax{grid-column:3;grid-row:1}.acc .ac{grid-column:2;grid-row:2}.acc .abl{grid-column:1;grid-row:2}}
+.vc{border-radius:14px;padding:16px;background:color-mix(in srgb,var(--c6) 9%,var(--bg));border:1px solid color-mix(in srgb,var(--c6) 30%,var(--rule));display:grid;gap:6px}
+.vc h3{margin:0;font:700 20px/1.2 'Libre Caslon Text',Georgia,serif;color:var(--c6)}.vc .vt{font-size:13px;color:var(--mut)}
+.vc .vn{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px}.vc .vn b{font-size:20px}.gain{color:var(--c5);font-weight:600}.loss{color:var(--over);font-weight:600}
+.pv .ikp>div:first-child{background:var(--c6);color:var(--onc)}
+</style>
+<section class="band pc">
+  <div class="ih"><div><h1>Cash position</h1><p class="mut">Cash only: what you hold, plus what people owe you, minus what you owe. Investments and equipment are left out.</p></div><button class="btn pri" id="aNew">+ Add account</button></div>
+  <div class="cp-hero" id="cpHero"><h3>If everything were settled today</h3><div class="big" id="cpBig"></div><div id="cpSub"></div></div>
+  <div class="cp-eq" id="cpEq"></div>
+  <label class="opt" style="display:flex;gap:10px;align-items:center;min-height:44px;margin-top:8px;font-size:15px"><input type="checkbox" id="cpInvChk" style="width:20px;height:20px;accent-color:var(--c3)"> Count unpaid invoices as money owed to me</label>
+  <h2 style="font-size:22px;margin:24px 0 6px">Where your cash is</h2>
+  <p class="note" style="margin:0 0 6px">Update these whenever you check your MoMo, bank or wallet. Dollar balances are converted at your rate.</p>
+  <div id="accs"></div>
+  <h2 style="font-size:22px;margin:28px 0 6px">Past months</h2><div id="cpHist"></div>
+</section>
+<section class="band pv">
+  <div class="ih"><div><h1>Investments</h1><p class="mut">Treasury bills, fixed deposits, stocks, crypto and the rest. Kept apart from your cash.</p></div><button class="btn pri" id="vNew">+ Add investment</button></div>
+  <div class="ikp"><div><h3>Value now</h3><div class="kv" id="vNow"></div><div class="ks" id="vNowS"></div></div><div><h3>Put in</h3><div class="kv" id="vIn"></div></div><div><h3>Gain or loss</h3><div class="kv" id="vG"></div></div></div>
+  <div class="gl" id="vlist"></div>
+</section>
 <section class="band po">
   <div id="ohome">
     <div class="ih"><div><h1 id="oH">Owed to me</h1><p class="mut" id="oP">Money people owe you, and what they have paid back so far.</p></div><button class="btn pri" id="oNew">+ Add money owed</button></div>
@@ -318,8 +347,8 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 const mk=(name,cat,cur,budget,custom=false)=>({id:uid(),name,cat,cur,budget,actual:null,used:false,custom,owed:null});
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const fresh=()=>({v:1,month:ym(new Date()),rate:11.6,rateMode:'auto',live:null,fee:0,income:0,items:[],cats:starter(),history:[],
- inv:{biz:{name:'',phone:'',email:'',addr:'',pay:'',notes:'Thank you for your business.',prefix:'INV-'},next:1,list:[]},owed:[],iowe:[],goals:[],rem:{on:true,days:2}});
-const up=r=>{const f=fresh(),ri=r.inv||{};return{...f,...r,cats:Array.isArray(r.cats)&&r.cats.length?r.cats:legacy(),inv:{...f.inv,...ri,biz:{...f.inv.biz,...(ri.biz||{})},list:Array.isArray(ri.list)?ri.list:[]},owed:Array.isArray(r.owed)?r.owed:[],iowe:Array.isArray(r.iowe)?r.iowe:[],goals:Array.isArray(r.goals)?r.goals:[],rem:{...f.rem,...(r.rem||{})}}};
+ inv:{biz:{name:'',phone:'',email:'',addr:'',pay:'',notes:'Thank you for your business.',prefix:'INV-'},next:1,list:[]},owed:[],iowe:[],goals:[],cash:[],invest:[],cpInv:true,rem:{on:true,days:2}});
+const up=r=>{const f=fresh(),ri=r.inv||{};return{...f,...r,cats:Array.isArray(r.cats)&&r.cats.length?r.cats:legacy(),inv:{...f.inv,...ri,biz:{...f.inv.biz,...(ri.biz||{})},list:Array.isArray(ri.list)?ri.list:[]},owed:Array.isArray(r.owed)?r.owed:[],iowe:Array.isArray(r.iowe)?r.iowe:[],cash:Array.isArray(r.cash)?r.cash:[],invest:Array.isArray(r.invest)?r.invest:[],goals:Array.isArray(r.goals)?r.goals:[],rem:{...f.rem,...(r.rem||{})}}};
 const TG=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)?Telegram.WebApp:null;
 const CS=TG&&TG.isVersionAtLeast&&TG.isVersionAtLeast('6.9')?TG.CloudStorage:null;
 const OWNER=null; // optional: put your numeric Telegram ID here to lock the app to your account
@@ -412,7 +441,7 @@ function renderHist(){const h=S.history||[];
   return `<tr><td>${esc(mLabel(r.month))}</td><td>${gh(r.bud)}</td><td>${gh(r.act)}</td><td class="${d<0?'over':'under'}">${gh(d)}</td><td>${gh(r.recv)}</td><td>${esc(Number(r.rate).toFixed(2))}</td><td><button class="del" data-hdel="${ix}" aria-label="Remove month">×</button></td></tr>`}).join('')}</tbody></table>`
   :'<p>Months you close appear here with their totals.</p>'}
 
-function renderAll(){$('month').value=S.month;$('rate').value=S.rate;$('fee').value=S.fee||'';$('income').value=S.income||'';renderLedger();summary();renderHist();renderInv();renderOwed();renderGoals();if(typeof renderRem==='function')renderRem()}
+function renderAll(){$('month').value=S.month;$('rate').value=S.rate;$('fee').value=S.fee||'';$('income').value=S.income||'';renderLedger();summary();renderHist();renderInv();renderOwed();renderGoals();renderCash();renderInvest();if(typeof renderRem==='function')renderRem()}
 const refreshAll=()=>{document.querySelectorAll('.row').forEach(r=>refreshRow(r,find(r.dataset.id)));summary()};
 
 const L=$('ledger');
@@ -493,7 +522,7 @@ $('bNew').onclick=()=>dialog(`<h2>Start ${esc(mLabel(nextM(S.month)))}?</h2><p>A
  <label class="opt"><input type="checkbox" id="oR" checked> Reduce balances owed by what was paid or received</label>
  <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Start new month</button></div>`,()=>{
  const arch=$('oA').checked,roll=$('oR').checked;snap();const t=totals();
- if(arch)S.history.unshift({month:S.month,bud:+t.ob.toFixed(2),act:+t.oa.toFixed(2),recv:+t.ia.toFixed(2),rate:S.rate});
+ if(arch)S.history.unshift({month:S.month,bud:+t.ob.toFixed(2),act:+t.oa.toFixed(2),recv:+t.ia.toFixed(2),rate:S.rate,cp:+cashPos().pos.toFixed(2),cash:+cashPos().have.toFixed(2)});
  for(const i of S.items){if(roll&&i.owed!=null&&i.actual!=null)i.owed=Math.max(0,+(i.owed-i.actual).toFixed(2));i.actual=null;i.used=false;i.rc=[]}
  S.month=nextM(S.month);renderAll();save();toast(`${mLabel(S.month)} started`,true)},'Start new month');
 
@@ -599,7 +628,7 @@ function openPdf(x){const b=S.inv.biz,lines=x.lines.filter(l=>(l.d||'').trim()||
 
 
 // ---------- App updates: check for a newer published version, reload without closing Telegram ----------
-const APPV='2026-12-09.3';
+const APPV='2026-12-09.4';
 async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
 function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);
@@ -621,7 +650,8 @@ function remPayload(){const r=S.rem||{},bills=[],owed=[],inv=[];
  for(const x of S.owed){const[,k]=oStat(x);if(k==='paid'||x.off||!x.due)continue;owed.push({n:x.who||'Someone',a:+balOf(x).toFixed(2),c:x.cur,due:x.due})}
  const iowe=[];for(const x of S.iowe||[]){const[,k]=oStat(x);if(k==='paid'||x.off||!x.due)continue;iowe.push({n:x.who||'Someone',a:+balOf(x).toFixed(2),c:x.cur,due:x.due})}
  for(const x of S.inv.list){if(x.status!=='sent'||!x.due)continue;inv.push({no:x.no,cl:x.client,a:+invTot(x).total.toFixed(2),c:x.cur,due:x.due})}
- return{on:r.on!==false,days:+r.days||0,month:S.month,bills,owed,iowe,inv}}
+ const mat=(S.invest||[]).filter(x=>x.mat&&!x.closed).map(x=>({n:x.name||'Investment',a:+(+x.value||+x.amt||0).toFixed(2),c:x.cur,due:x.mat}));
+ return{on:r.on!==false,days:+r.days||0,month:S.month,bills,owed,iowe,inv,mat}}
 let tRem,remBusy=false;
 function syncRem(force){if(!INIT())return;clearTimeout(tRem);tRem=setTimeout(async()=>{const data=remPayload(),sig=JSON.stringify(data);
  let last='';try{last=localStorage.getItem('bw-remsig')||''}catch(e){}if(!force&&sig===last)return;
@@ -651,6 +681,61 @@ function rcDialog(o,caption,after){if(!INIT()){toast('Receipt photos work when y
   $('dlg').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{o.rc.splice(+b.dataset.rm,1);save();renderLedger();after&&after();draw();toast('Removed here. The photo stays in your Budget Wise chat.')});
   $('dlg').querySelectorAll('[data-big]').forEach(im=>im.onclick=()=>dialog(`<img class="rcbig" src="${esc(im.src)}" alt="Receipt"><div class="btns"><button class="btn pri" id="rcBack">Back</button></div>`)||($('rcBack').onclick=draw))};
  draw()}
+
+// ---------- Cash position ----------
+function cashPos(){const have=(S.cash||[]).reduce((a,x)=>a+toG(+x.bal||0,x.cur),0),ow=sumList(S.owed).out,io=sumList(S.iowe).out;
+ let inv=0;if(S.cpInv!==false)for(const x of S.inv.list)if(x.status==='sent')inv+=toG(invTot(x).total,x.cur);return{have,ow,io,inv,pos:have+ow+inv-io}}
+function renderCash(){const c=cashPos();$('cpBig').textContent=gh(c.pos);$('cpHero').classList.toggle('neg',c.pos<0);
+ $('cpSub').textContent=c.pos<0?'You owe more than you have and are owed.':'What you would have left after collecting and paying every debt.';
+ $('cpInvChk').checked=S.cpInv!==false;
+ $('cpEq').innerHTML=`<div><span>Cash you have</span><span>${gh(c.have)}</span></div><div><span>+ Owed to you</span><span>${gh(c.ow)}</span></div>${S.cpInv!==false?`<div><span>+ Unpaid invoices</span><span>${gh(c.inv)}</span></div>`:''}<div><span>− You owe</span><span>${gh(c.io)}</span></div><div class="gt"><span>Cash position</span><span>${gh(c.pos)}</span></div>`;
+ const A=S.cash||[];if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#accs'))return;
+ $('accs').innerHTML=A.length?A.map((x,i)=>`<div class="acc" data-ai="${i}"><label class="an"><span>Account</span><input data-ak="name" value="${esc(x.name)}" placeholder="For example: MTN MoMo"></label>
+  <label class="ac"><span>Currency</span><select data-ak="cur"><option value="GHS"${x.cur==='GHS'?' selected':''}>GH¢</option><option value="USD"${x.cur==='USD'?' selected':''}>US $</option></select></label>
+  <label class="abl"><span>Balance</span><input class="ab" data-ak="bal" inputmode="decimal" value="${esc(v(x.bal))}"></label><button class="del ax" data-adel="${i}" aria-label="Remove account">×</button>
+  <div class="au">${x.at?'Updated '+esc(dLabel(x.at)):'Not updated yet'}${x.cur==='USD'&&x.bal?' · ≈ '+gh(toG(+x.bal,'USD')):''}</div></div>`).join('')
+  :'<p class="iempty">Add where you keep money: MoMo, each bank account, cash at home. Just the balance, nothing else.</p>';
+ const h=(S.history||[]).filter(x=>x.cp!=null);
+ $('cpHist').innerHTML=h.length?`<table><thead><tr><th>Month</th><th>Cash held</th><th>Cash position</th></tr></thead><tbody>${h.map(x=>`<tr><td>${esc(mLabel(x.month))}</td><td>${gh(x.cash||0)}</td><td class="${x.cp<0?'over':'under'}">${gh(x.cp)}</td></tr>`).join('')}</tbody></table>`:'<p class="mut" style="font-size:14px">Each time you start a new month, your cash position is saved here.</p>'}
+$('aNew').onclick=()=>{(S.cash=S.cash||[]).push({id:uid(),name:'',cur:'GHS',bal:null,at:''});renderCash();save();const r=document.querySelectorAll('#accs [data-ak=name]');r.length&&r[r.length-1].focus()};
+$('accs').addEventListener('input',e=>{const el=e.target,k=el.dataset.ak,row=el.closest('[data-ai]');if(!k||!row)return;const x=S.cash[+row.dataset.ai];
+ x[k]=k==='bal'?num(el.value):el.value;if(k==='bal'||k==='cur')x.at=today();row.querySelector('.au').textContent='Updated '+dLabel(x.at||today())+(x.cur==='USD'&&x.bal?' · ≈ '+gh(toG(+x.bal,'USD')):'');
+ const a=document.activeElement;renderCashTop();save()});
+function renderCashTop(){const keep=document.activeElement;const acc=$('accs');acc.dataset.lock='1';const c=cashPos();$('cpBig').textContent=gh(c.pos);$('cpHero').classList.toggle('neg',c.pos<0);
+ $('cpEq').innerHTML=`<div><span>Cash you have</span><span>${gh(c.have)}</span></div><div><span>+ Owed to you</span><span>${gh(c.ow)}</span></div>${S.cpInv!==false?`<div><span>+ Unpaid invoices</span><span>${gh(c.inv)}</span></div>`:''}<div><span>− You owe</span><span>${gh(c.io)}</span></div><div class="gt"><span>Cash position</span><span>${gh(c.pos)}</span></div>`}
+$('accs').addEventListener('click',e=>{const b=e.target.closest('[data-adel]');if(!b)return;snap();const x=S.cash.splice(+b.dataset.adel,1)[0];document.activeElement.blur();renderCash();save();toast(`Removed ${x.name||'account'}`,true)});
+$('cpInvChk').onchange=e=>{S.cpInv=e.target.checked;renderCash();save()};
+// ---------- Investments ----------
+const VT=['Treasury bill','Fixed deposit','Stocks','Mutual fund','Crypto','Bond','Business stake','Other'];
+function renderInvest(){const L=S.invest||[];let now=0,put=0;for(const x of L){if(x.closed)continue;now+=toG(+x.value||+x.amt||0,x.cur);put+=toG(+x.amt||0,x.cur)}
+ const g=now-put,open=L.filter(x=>!x.closed).length;$('vNow').textContent=gh(now);$('vNowS').textContent=open?`${open} open`:'Nothing yet';$('vIn').textContent=gh(put);$('vG').textContent=(g>=0?'+':'')+gh(g);$('vG').className='kv '+(g>=0?'gain':'loss');
+ const sorted=L.slice().sort((a,b)=>(a.closed?1:0)-(b.closed?1:0)||(a.mat||'9999').localeCompare(b.mat||'9999'));
+ $('vlist').innerHTML=sorted.length?sorted.map(x=>{const val=+x.value||+x.amt||0,gg=val-(+x.amt||0),pc=+x.amt?gg/x.amt*100:0,dl=x.mat?Math.round((new Date(x.mat+'T00:00')-new Date(today()+'T00:00'))/864e5):null;
+  return `<article class="vc"${x.closed?' style="opacity:.6"':''}><div class="vt">${esc(x.type||'Investment')}${x.where?' · '+esc(x.where):''}${x.closed?' · Closed':''}</div><h3>${esc(x.name||'Investment')}</h3>
+  <div class="vn"><span>Now <b>${fm(val,x.cur)}</b></span><span>Put in ${fm(+x.amt||0,x.cur)}</span><span class="${gg>=0?'gain':'loss'}">${gg>=0?'+':'−'}${fm(Math.abs(gg),x.cur)}${+x.amt?` (${pc>=0?'+':''}${pc.toFixed(1)}%)`:''}</span></div>
+  <div class="vt">${x.rate?esc(String(x.rate))+'% a year · ':''}${x.mat?(dl>0?`Matures ${esc(dLabel(x.mat))}, in ${dl} day${dl===1?'':'s'}`:dl===0?'Matures today':`Matured ${esc(dLabel(x.mat))}`):'No maturity date'}</div>
+  <div class="btns"><button class="btn" data-vval="${esc(x.id)}">Update value</button><button class="btn" data-vedit="${esc(x.id)}">Edit</button></div></article>`}).join('')
+  :'<p class="iempty">No investments yet. Tap <b>Add investment</b> for a T-bill, fixed deposit, shares or anything you have put money into.</p>'}
+function investDialog(x){const ed=!!x;x=x||{name:'',type:'Treasury bill',where:'',cur:'GHS',amt:null,value:null,start:today(),mat:'',rate:null,notes:''};
+ dialog(`<h2>${ed?'Edit investment':'Add investment'}</h2>
+ <label class="fl">Name<input id="vn" value="${esc(x.name)}" placeholder="For example: 91-day T-bill"></label>
+ <label class="fl">Type<select id="vty">${VT.map(t=>`<option${x.type===t?' selected':''}>${t}</option>`).join('')}</select></label>
+ <label class="fl">Where it is held (optional)<input id="vw" value="${esc(x.where||'')}" placeholder="For example: CalBank, Databank"></label>
+ <label class="fl">Currency<select id="vc"><option value="GHS"${x.cur==='GHS'?' selected':''}>GH¢ cedis</option><option value="USD"${x.cur==='USD'?' selected':''}>US dollars</option></select></label>
+ <label class="fl">Amount put in<input id="va" inputmode="decimal" value="${esc(v(x.amt))}"></label>
+ <label class="fl">Value now (leave empty if the same)<input id="vv" inputmode="decimal" value="${esc(v(x.value))}"></label>
+ <label class="fl">Interest rate % a year (optional)<input id="vr" inputmode="decimal" value="${esc(v(x.rate))}"></label>
+ <label class="fl">Start date<input id="vs" type="date" value="${esc(x.start||'')}"></label>
+ <label class="fl">Maturity date (optional, you get a reminder)<input id="vm" type="date" value="${esc(x.mat||'')}"></label>
+ ${ed?`<label class="opt"><input type="checkbox" id="vcl"${x.closed?' checked':''}> Closed (cashed out or sold)</label>`:''}
+ <div class="btns">${ed?'<button class="btn dz" id="vdel">Delete</button>':''}<button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>${ed?'Save':'Add'}</button></div>`,()=>{
+  const o={name:$('vn').value.trim()||'Investment',type:$('vty').value,where:$('vw').value.trim(),cur:$('vc').value,amt:num($('va').value),value:num($('vv').value),rate:num($('vr').value),start:$('vs').value,mat:$('vm').value};
+  if(ed){o.closed=$('vcl').checked;Object.assign(x,o)}else S.invest.push({id:uid(),...o,closed:false});renderInvest();save();toast(ed?'Saved':'Investment added')},ed?'Save':'Add');
+ if(ed)$('vdel').onclick=()=>{snap();S.invest=S.invest.filter(y=>y!==x);close();renderInvest();save();toast(`Deleted ${x.name}`,true)}}
+$('vNew').onclick=()=>investDialog();
+$('vlist').addEventListener('click',e=>{const a=e.target.closest('[data-vedit]'),b=e.target.closest('[data-vval]');
+ if(a)investDialog(S.invest.find(x=>x.id===a.dataset.vedit));
+ if(b){const x=S.invest.find(y=>y.id===b.dataset.vval);dialog(`<h2>Value of ${esc(x.name)} today</h2><label class="fl">Value now<input id="vv2" inputmode="decimal" value="${esc(v(x.value??x.amt))}"></label><div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Save</button></div>`,()=>{x.value=num($('vv2').value);x.valAt=today();renderInvest();save();toast('Value updated')},'Save');setTimeout(()=>{const i=$('vv2');i&&i.select()},50)}});
 // ---------- Trend ----------
 let trendRO=null;
 function drawTrend(){const el=$('trend');if(!el)return;const t=totals();
@@ -787,7 +872,7 @@ OE.addEventListener('click',e=>{const b=e.target.closest('[data-oact]');if(!b)re
 trendRO=new ResizeObserver(()=>drawTrend());trendRO.observe($('trend'));
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>setTab(t.dataset.tab));
 function setTab(k){document.body.dataset.tab=k;if((k==='owe'||k==='iowe')&&typeof setOM==='function')setOM(k);document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-current',String(t.dataset.tab===k)));try{localStorage.setItem('bw-tab',k)}catch(e){}window.scrollTo(0,0)}
-try{const t=localStorage.getItem('bw-tab');setTab(['inv','owe','iowe','goal'].includes(t)?t:'budget')}catch(e){setTab('budget')}
+try{const t=localStorage.getItem('bw-tab');setTab(['inv','owe','iowe','goal','cash','invest'].includes(t)?t:'budget')}catch(e){setTab('budget')}
 
 let blocked=false;
 if(TG){try{TG.ready();TG.expand()}catch(e){}
