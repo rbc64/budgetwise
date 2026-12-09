@@ -86,31 +86,29 @@ export default {
       if (req.method === 'GET' && url.pathname === '/') return new Response('Budget Wise server is running.', { headers: CORS });
 
       if (req.method === 'GET' && url.pathname === '/search') {
-        // Company search. m = NGX | GSE | ANY. Returns [{key, code, name, exch}] where key is what /quote accepts.
-        const q = (url.searchParams.get('q') || '').trim().slice(0, 40), m = (url.searchParams.get('m') || 'ANY').toUpperCase();
+        // Company search across Nigeria (NGX), Ghana (GSE) and global markets. Returns [{key, code, name, exch}]; key is what /quote accepts.
+        const q = (url.searchParams.get('q') || '').trim().slice(0, 40);
         if (q.length < 2) return json({ results: [] });
-        const results = [];
-        if (m === 'NGX' || m === 'GSE') {
-          const ex = m === 'NGX' ? 'NSENG' : 'GSE';
+        const H = { 'User-Agent': 'Mozilla/5.0', Origin: 'https://www.tradingview.com', Referer: 'https://www.tradingview.com/' };
+        const clean = s => String(s || '').replace(/<\/?em>/g, '');
+        const tvSearch = async (ex, label) => {
           try {
-            const r = await fetch(`https://symbol-search.tradingview.com/symbol_search/v3/?text=${encodeURIComponent(q)}&exchange=${ex}&lang=en&search_type=stocks&domain=production`,
-              { headers: { 'User-Agent': 'Mozilla/5.0', Origin: 'https://www.tradingview.com', Referer: 'https://www.tradingview.com/' } });
+            const r = await fetch(`https://symbol-search.tradingview.com/symbol_search/v3/?text=${encodeURIComponent(q)}&exchange=${ex}&lang=en&search_type=stocks&domain=production`, { headers: H });
             const j = await r.json();
-            for (const s of (j.symbols || []).slice(0, 15)) {
-              const code = String(s.symbol || '').replace(/<\/?em>/g, ''), name = String(s.description || '').replace(/<\/?em>/g, '');
-              results.push({ key: `tv:${ex}:${code}`, code, name, exch: m });
-            }
-          } catch (e) {}
-          // Fallback: try the text itself as a ticker code.
-          if (!results.length && /^[A-Za-z0-9.]{2,12}$/.test(q)) results.push({ key: `tv:${ex}:${q.toUpperCase()}`, code: q.toUpperCase(), name: 'Ticker ' + q.toUpperCase(), exch: m, guess: true });
-        } else {
+            return (j.symbols || []).slice(0, 8).map(s => ({ key: `tv:${ex}:${clean(s.symbol)}`, code: clean(s.symbol), name: clean(s.description), exch: label }));
+          } catch (e) { return []; }
+        };
+        const ySearch = async () => {
           try {
-            const r = await fetch(`https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=12&newsCount=0`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+            const r = await fetch(`https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=10&newsCount=0`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
             const j = await r.json();
-            for (const s of (j.quotes || []).filter(x => x.symbol && ['EQUITY', 'ETF', 'MUTUALFUND', 'CRYPTOCURRENCY', 'INDEX'].includes(x.quoteType)).slice(0, 12))
-              results.push({ key: 'y:' + s.symbol, code: s.symbol, name: s.longname || s.shortname || s.symbol, exch: s.exchDisp || s.exchange || '' });
-          } catch (e) {}
-        }
+            return (j.quotes || []).filter(x => x.symbol && ['EQUITY', 'ETF', 'MUTUALFUND', 'CRYPTOCURRENCY'].includes(x.quoteType)).slice(0, 10)
+              .map(s => ({ key: 'y:' + s.symbol, code: s.symbol, name: s.longname || s.shortname || s.symbol, exch: s.exchDisp || s.exchange || 'Global' }));
+          } catch (e) { return []; }
+        };
+        const [ng, gh, gl] = await Promise.all([tvSearch('NSENG', 'Nigerian Exchange (NGX)'), tvSearch('GSE', 'Ghana Stock Exchange'), ySearch()]);
+        // Yahoo also lists some NGX/GSE names; keep the TradingView ones for those markets.
+        const results = [...ng, ...gh, ...gl.filter(x => !/\.(LG|GH)$/i.test(x.code))];
         return json({ results });
       }
 
