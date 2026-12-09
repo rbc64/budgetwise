@@ -251,6 +251,10 @@ body:not([data-tab=budget]) .fab{display:none}
 .vc h3{margin:0;font:700 20px/1.2 'Libre Caslon Text',Georgia,serif;color:var(--c6)}.vc .vt{font-size:13px;color:var(--mut)}
 .vc .vn{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px}.vc .vn b{font-size:20px}.gain{color:var(--c5);font-weight:600}.loss{color:var(--over);font-weight:600}
 .vres{display:grid;gap:6px;margin:-4px 0 10px;max-height:260px;overflow:auto}.vr{display:grid;text-align:left;gap:2px;padding:10px 12px;min-height:48px;border:1px solid var(--rule);border-radius:8px;background:var(--field);color:var(--ink);font-size:15px}.vr span{font-size:13px;color:var(--mut)}.vr:hover{border-color:var(--c6)}
+.hold{display:grid;gap:10px;margin:4px 0 8px}.hd{border:1px solid color-mix(in srgb,var(--c6) 30%,var(--rule));border-radius:12px;padding:14px 16px;display:grid;gap:8px}
+.hd h3{margin:0;font-size:17px}.hd h3 span{font-weight:500;color:var(--mut);font-size:13px;margin-left:6px}
+.hg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 14px}.hg div{display:grid;gap:1px}.hg small{font-size:12px;color:var(--mut)}.hg b{font-size:16px;overflow-wrap:anywhere}
+@media(max-width:420px){.hg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pv .ikp>div:first-child{background:var(--c6);color:var(--onc)}
 </style>
 <section class="band pc">
@@ -267,6 +271,8 @@ body:not([data-tab=budget]) .fab{display:none}
   <div class="ih"><div><h1>Investments</h1><p class="mut">Treasury bills, fixed deposits, stocks, crypto and the rest. Kept apart from your cash.</p></div><button class="btn pri" id="vNew">+ Add investment</button></div>
   <p class="upd" style="margin:-6px 0 12px"><span id="vRefSt">Share prices update by themselves while this tab is open.</span><button class="lnk" id="vRef">Refresh prices</button></p>
   <div class="ikp"><div><h3>Value now</h3><div class="kv" id="vNow"></div><div class="ks" id="vNowS"></div></div><div><h3>Put in</h3><div class="kv" id="vIn"></div></div><div><h3>Gain or loss</h3><div class="kv" id="vG"></div></div></div>
+  <div id="vhold"></div>
+  <h2 style="font-size:20px;margin:22px 0 4px" id="vlistH"></h2>
   <div class="gl" id="vlist"></div>
 </section>
 <section class="band po">
@@ -633,7 +639,7 @@ function openPdf(x){const b=S.inv.biz,lines=x.lines.filter(l=>(l.d||'').trim()||
 
 
 // ---------- App updates: check for a newer published version, reload without closing Telegram ----------
-const APPV='2026-12-09.8';
+const APPV='2026-12-09.9';
 async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
 function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);
@@ -735,7 +741,18 @@ function renderInvest(){const L=S.invest||[];let now=0,put=0,skip=0;for(const x 
   ${accrues(x)?`<div class="vt">Worked out from ${esc(String(+x.rate))}% a year${x.mat?` · <b>${fm(accrued(x,x.mat),x.cur)}</b> at maturity (${fm(accrued(x,x.mat)-(+x.amt),x.cur)} interest)`:''}</div>`:''}
   ${x.sym?'':`<div class="vt">${x.rate?esc(String(x.rate))+'% a year · ':''}${x.mat?(dl>0?`Matures ${esc(dLabel(x.mat))}, in ${dl} day${dl===1?'':'s'}`:dl===0?'Matures today':`Matured ${esc(dLabel(x.mat))}`):'No maturity date'}</div>`}
   <div class="btns">${x.sym||accrues(x)?'':`<button class="btn" data-vval="${esc(x.id)}">Update value</button>`}<button class="btn" data-vedit="${esc(x.id)}">Edit</button></div></article>`}).join('')
-  :'<p class="iempty">No investments yet. Tap <b>Add investment</b>. For shares, search the company and the price updates by itself.</p>'}
+  :'<p class="iempty">No investments yet. Tap <b>Add investment</b>. For shares, search the company and the price updates by itself.</p>';
+ renderHoldings()}
+// One line per company across all its buys: total shares, average cost per share, value and gain.
+function renderHoldings(){const G={};for(const x of S.invest||[]){if(x.closed||!x.sym||!(+x.qty>0))continue;const g=G[x.sym]=G[x.sym]||{name:x.pxName||x.name,code:x.code,exch:x.exch,cur:x.cur,qty:0,cost:0,px:x.px,chg:x.pxChg,lots:0};
+  g.qty+=+x.qty;g.cost+=+x.amt||0;g.lots++;if(x.px!=null){g.px=x.px;g.chg=x.pxChg}}
+ const L=Object.values(G);$('vlistH').textContent=L.length?'Each purchase':'';
+ $('vhold').innerHTML=L.length?`<h2 style="font-size:20px;margin:6px 0 8px">Your holdings</h2><div class="hold">${L.map(g=>{const avg=g.qty?g.cost/g.qty:0,val=g.px!=null?g.qty*g.px:null,gain=val!=null?val-g.cost:null,pc=g.cost&&gain!=null?gain/g.cost*100:null;
+  return `<div class="hd"><h3>${esc(g.code||'')}<span>${esc(g.name||'')} · ${esc(g.exch||'')}${g.lots>1?` · ${g.lots} buys`:''}</span></h3><div class="hg">
+   <div><small>Shares</small><b>${esc(String(+g.qty.toFixed(4)))}</b></div><div><small>Average price paid</small><b>${fm(avg,g.cur)}</b></div><div><small>Price now</small><b>${g.px!=null?fm(g.px,g.cur):'—'}</b></div>
+   <div><small>Total paid</small><b>${fm(g.cost,g.cur)}</b></div><div><small>Value now</small><b>${val!=null?fm(val,g.cur):'—'}</b></div>
+   <div><small>Gain or loss</small><b class="${gain==null?'':gain>=0?'gain':'loss'}">${gain==null?'—':`${gain>=0?'+':'−'}${fm(Math.abs(gain),g.cur)}${pc!=null?` (${pc>=0?'+':''}${pc.toFixed(1)}%)`:''}`}</b></div></div>
+   ${g.px!=null&&avg?`<div class="vt">The price is ${g.px>=avg?`${fm(g.px-avg,g.cur)} above`:`${fm(avg-g.px,g.cur)} below`} your average${g.chg!=null?` · ${(+g.chg>=0?'+':'')+(+g.chg).toFixed(2)}% today`:''}</div>`:''}</div>`}).join('')}</div>`:''}
 function investDialog(x){const ed=!!x;x=x||{name:'',type:'Stocks',where:'',cur:'GHS',amt:null,value:null,start:today(),mat:'',rate:null,notes:''};let pick=x.sym?{key:x.sym,code:x.code,name:x.pxName||x.name,exch:x.exch}:null,tq;
  const curOpt=c=>`<option value="GHS"${c==='GHS'?' selected':''}>GH¢ cedis</option><option value="USD"${c==='USD'?' selected':''}>US dollars</option><option value="NGN"${c==='NGN'?' selected':''}>Naira</option>`;
  dialog(`<h2>${ed?'Edit investment':'Add investment'}</h2>
