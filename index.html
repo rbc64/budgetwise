@@ -58,9 +58,9 @@ body:not([data-tab=budget]) .pb{display:none}body:not([data-tab=inv]) .pi{displa
 </header>
 
 <style>
-.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
 .kpi{background:var(--bg);background:color-mix(in srgb,var(--k,var(--bg)) 11%,var(--bg));padding:16px 18px}.kpi h3{color:var(--k,inherit)}
-.kpis .kpi:nth-child(1){--k:var(--c3)}.kpis .kpi:nth-child(2){--k:var(--c1)}.kpis .kpi:nth-child(4){--k:var(--c5)}.kpis .kpi:nth-child(5){--k:var(--c4)}
+.kpis .kpi:nth-child(1){--k:var(--c3)}.kpis .kpi:nth-child(2){--k:var(--c1)}.kpis .kpi:nth-child(4){--k:var(--c5)}.kpis .kpi:nth-child(5){--k:var(--c4)}.kpis .kow{--k:var(--c1);border:0;text-align:left;font:inherit;color:inherit;cursor:pointer;grid-column:span 2}.kpis .kow .ks::after{content:' · Open';font-weight:600;color:var(--c1)}
 .ikp>div:nth-child(2){background:color-mix(in srgb,var(--c2) 11%,var(--bg))}.ikp>div:nth-child(3){background:color-mix(in srgb,var(--c5) 11%,var(--bg))}
 .po .ikp>div:first-child{background:var(--c1);color:var(--onc)}.po .ikp>div:nth-child(2){background:color-mix(in srgb,var(--over) 12%,var(--bg))}
 .pi .ikp>div:first-child{background:var(--c4);color:var(--onc)}
@@ -68,7 +68,7 @@ body:not([data-tab=budget]) .pb{display:none}body:not([data-tab=inv]) .pi{displa
 .kpi h3{margin:0;font-size:13px;font-weight:500;opacity:.8}
 .kv{font-size:clamp(22px,2.6vw,30px);font-weight:700;line-height:1.2;white-space:nowrap;margin:4px 0 2px;overflow:hidden;text-overflow:ellipsis}
 .ks{font-size:13px;opacity:.8}
-@media(max-width:1000px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.lead{grid-column:1/-1}.kpis .kv,.ikp .kv{font-size:clamp(17px,4.6vw,30px)}.kpi{padding:14px}}
+@media(max-width:1000px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.lead,.kpis .kow{grid-column:1/-1}.kpis .kv,.ikp .kv{font-size:clamp(17px,4.6vw,30px)}.kpi{padding:14px}}
 .bars{margin-top:26px}.bars h2{font-size:22px;margin-bottom:8px}
 .bar{display:grid;grid-template-columns:190px minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}
 .track{height:12px;border-radius:6px;background:var(--panel);position:relative;overflow:hidden}
@@ -85,6 +85,7 @@ body:not([data-tab=budget]) .pb{display:none}body:not([data-tab=inv]) .pi{displa
     <div class="kpi lead" id="kVarC"><h3>Net variance</h3><div class="kv" id="kVar"></div><div class="ks" id="kVarS"></div></div>
     <div class="kpi"><h3>Money in</h3><div class="kv" id="kIn"></div><div class="ks" id="kInS"></div></div>
     <div class="kpi"><h3>Cash left</h3><div class="kv" id="kLeft"></div><div class="ks" id="kLeftS"></div></div>
+    <button class="kpi kow" id="kOwC" aria-label="Open Owed to me"><h3>Owed to you</h3><div class="kv" id="kOw"></div><div class="ks" id="kOwS"></div></button>
   </div>
   <div class="bars"><h2>By category</h2><div id="bars"></div></div>
   <div class="bars"><h2>Last six months</h2><p class="note" id="trendNote" style="margin:0 0 8px"></p><div class="fig trend" id="trend"></div>
@@ -402,7 +403,7 @@ const max=Math.max(1,...S.cats.map(c=>Math.max(t.cat[c.k].b,t.cat[c.k].a)));
  $('bars').innerHTML=S.cats.map(c=>{const x=t.cat[c.k],o=c.flow==='out'&&x.a>x.b+.004;
   return `<div class="bar" style="--c:var(--c${colOf(c)})"><span>${esc(c.t)}</span><div class="track"><b style="width:${x.b/max*100}%"></b><i class="${o?'over':''}" style="width:${x.a/max*100}%"></i></div><span class="num">${gh(x.a)} <span class="mut">of ${gh(x.b)}</span></span></div>`}).join('');
  document.querySelectorAll('[data-sub]').forEach(el=>{const x=t.cat[el.dataset.sub];el.textContent=`${gh(x.a)} of ${gh(x.b)}`});
- $('title').textContent=mLabel(S.month);if(typeof drawTrend==='function')drawTrend()}
+ $('title').textContent=mLabel(S.month);owedCard();if(typeof drawTrend==='function')drawTrend()}
 
 function renderHist(){const h=S.history||[];
  $('hist').innerHTML=h.length?`<table class="stack"><thead><tr><th>Month</th><th>Budgeted</th><th>Spent</th><th>Variance</th><th>Received</th><th>Rate</th><th></th></tr></thead><tbody>${h.map((r,ix)=>{const d=r.bud-r.act;
@@ -596,7 +597,7 @@ function openPdf(x){const b=S.inv.biz,lines=x.lines.filter(l=>(l.d||'').trim()||
 
 
 // ---------- App updates: check for a newer published version, reload without closing Telegram ----------
-const APPV='2026-12-09.1';
+const APPV='2026-12-09.2';
 async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
 function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);
@@ -717,7 +718,9 @@ const paidOf=x=>(x.pays||[]).reduce((a,p)=>a+(+p.amt||0),0);
 const balOf=x=>Math.max(0,(+x.amount||0)-paidOf(x));
 function oStat(x){const pd=paidOf(x);if(x.off)return['Written off','draft'];if((+x.amount||0)>0&&pd>=(+x.amount||0)-.004)return['Paid','paid'];
  if(x.due&&x.due<today())return['Overdue','late'];return pd>0?['Part paid','sent']:['Pending','pend']}
-function renderOwed(){if(curOw&&!getOw())curOw=null;$('ohome').hidden=!!curOw;$('oed').hidden=!curOw;if(curOw)renderOEd();else renderOList()}
+function owedCard(){if(!$('kOw')||!S.owed)return;let out=0,n=0,late=0;for(const x of S.owed){const[,k]=oStat(x);if(k==='paid'||x.off)continue;const b=toG(balOf(x),x.cur);out+=b;n++;if(k==='late')late+=b}
+ $('kOw').textContent=gh(out);$('kOwS').textContent=n?`${n} ${n>1?'people or debts':'debt'} open${late?` · ${gh(late)} overdue`:''}`:'Nobody owes you right now'}
+function renderOwed(){owedCard();if(curOw&&!getOw())curOw=null;$('ohome').hidden=!!curOw;$('oed').hidden=!curOw;if(curOw)renderOEd();else renderOList()}
 function renderOList(){const mo=today().slice(0,7);let out=0,n=0,late=0,mon=0;
  for(const x of S.owed){const[,k]=oStat(x);for(const p of x.pays||[])if((p.date||'').slice(0,7)===mo)mon+=toG(+p.amt||0,x.cur);
   if(k==='paid'||x.off)continue;const b=toG(balOf(x),x.cur);out+=b;n++;if(k==='late')late+=b}
@@ -755,6 +758,7 @@ function payDialog(x,full){const ins=S.cats.filter(c=>c.flow==='in'),bal=+balOf(
   if(ins.length&&$('pAdd').checked)S.items.push({...mk(`${x.who||'Repayment'}${x.what?' · '+x.what:''}`,$('pSec').value,x.cur,+a.toFixed(2),true),actual:+a.toFixed(2),used:true});
   renderLedger();summary();renderOwed();save();toast(balOf(x)<.005?`${x.who||'Debt'} fully paid`:`Payment saved. ${fm(balOf(x),x.cur)} still owed`)},'Save payment');
  if(!full)setTimeout(()=>{const i=$('pAmt');i&&i.select()},50)}
+$('kOwC').onclick=()=>setTab('owe');
 $('oNew').onclick=()=>{const d=today(),x={id:uid(),who:'',contact:'',what:'',amount:null,cur:'GHS',date:d,due:'',notes:'',pays:[],off:false};S.owed.push(x);curOw=x.id;renderOwed();save();window.scrollTo(0,0);
  const w=document.querySelector('#oed [data-ok2=who]');w&&w.focus({preventScroll:true})};
 $('olist').addEventListener('click',e=>{const b=e.target.closest('[data-oopen]');if(!b)return;curOw=b.dataset.oopen;renderOwed();window.scrollTo(0,0)});
