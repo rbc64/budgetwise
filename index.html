@@ -31,6 +31,7 @@ h1{font-size:clamp(32px,5vw,48px);margin-bottom:8px}
 .ctl label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
 .ctl input{height:44px;border:1px solid var(--rule);border-radius:8px;background:var(--field);padding:0 10px;font-size:16px;width:100%}
 .status{font-size:13px;color:var(--mut);margin:6px 0 0}
+.upd{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:4px 0 0;font-size:13px;color:var(--mut)}.upd .lnk{padding:0 8px;margin-left:-8px}.upd.new{color:var(--c1);font-weight:600}.upd.new .lnk{background:var(--c1);color:var(--onc);margin-left:0}
 .rline{grid-column:1/-1;margin:0;font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .rline button{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--teal);background:none;color:var(--teal);font-weight:600;font-size:13px}
 @media(max-width:860px){.top{grid-template-columns:1fr}}
@@ -46,7 +47,7 @@ body:not([data-tab=budget]) .pb{display:none}body:not([data-tab=inv]) .pi{displa
 </style>
 <nav class="tabs" aria-label="Sections"><button class="tab" data-tab="budget" aria-current="true">Budget</button><button class="tab" data-tab="owe" aria-current="false">Owed to me</button><button class="tab" data-tab="inv" aria-current="false">Invoices</button><button class="tab" data-tab="goal" aria-current="false">Goals</button></nav>
 <header class="band top pb">
-  <div><h1 id="title">Monthly ledger</h1><p class="mut" style="margin:0">Budgeted against actual, everything in Ghana cedis.</p><p class="status" id="status">Loading…</p></div>
+  <div><h1 id="title">Monthly ledger</h1><p class="mut" style="margin:0">Budgeted against actual, everything in Ghana cedis.</p><p class="status" id="status">Loading…</p><p class="upd" id="updBar"><span id="updMsg"></span><button class="lnk" id="upd">Update app</button></p></div>
   <div class="ctl">
     <label>Month<input type="month" id="month"></label>
     <label>GH¢ per $1<input id="rate" inputmode="decimal"></label>
@@ -122,7 +123,10 @@ body:not([data-tab=budget]) .pb{display:none}body:not([data-tab=inv]) .pi{displa
 .var{text-align:right;font-weight:600;font-size:14px;white-space:nowrap;align-self:center;padding-top:18px}
 .del{width:40px;height:44px;border:0;background:none;color:var(--mut);font-size:24px;border-radius:8px}.del:hover{color:var(--over);background:var(--panel)}
 .done .name{color:var(--teal)}
-.ps{min-height:32px;padding:0 8px;font-size:13px;margin-top:2px}
+.ps{min-height:32px;padding:0 8px;font-size:13px;margin-top:2px}.nm .ps{display:inline-block}
+.rcg{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin:8px 0 14px}.rcg figure{margin:0;position:relative}.rcg img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;border:1px solid var(--rule);background:var(--panel);cursor:zoom-in}.rcg button{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:rgb(0 0 0/.6);color:#fff;font-size:18px}
+.rcbig{width:100%;max-height:70vh;object-fit:contain;border-radius:8px}
+.remcard{margin-top:22px;padding:16px;border:1px solid var(--rule);border-radius:10px}.remcard h3{margin:0 0 6px;font-size:16px}.remcard .row2{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:10px 0}.remcard select{height:44px;border:1px solid var(--rule);border-radius:8px;background:var(--field);color:var(--ink);padding:0 10px;font-size:16px}
 .paused .fld,.paused .chk,.paused .name{opacity:.45}.paused .chk{pointer-events:none}
 .empty{color:var(--mut);margin:14px 0;font-size:15px}
 .chr{display:grid;justify-items:end;gap:2px}.cact{display:flex;flex-wrap:wrap;gap:2px}
@@ -168,6 +172,10 @@ th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mut
       <button class="btn" id="bDef">Reset to starter sections</button>
       <input type="file" id="file" accept=".json,application/json" hidden>
     </div>
+    <div class="remcard"><h3>Reminders in Telegram</h3><p style="margin:0">Budget Wise messages you before a bill is due, when someone promised to pay you, and when an invoice falls due. Set a due day on each bill with <b>Set due day</b>.</p>
+      <div class="row2"><label class="opt" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="remOn" style="width:20px;height:20px;accent-color:var(--teal)"> Send me reminders</label>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)">Remind me<select id="remDays"><option value="0">on the day</option><option value="1">1 day before</option><option value="2">2 days before</option><option value="3">3 days before</option><option value="5">5 days before</option><option value="7">a week before</option></select></label></div>
+      <div class="btns"><button class="btn" id="remTest">Send a test reminder</button></div><p class="note" id="remSt"></p></div>
     <p class="note" id="tgid"></p>
   </div>
   <div>
@@ -307,8 +315,8 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 const mk=(name,cat,cur,budget,custom=false)=>({id:uid(),name,cat,cur,budget,actual:null,used:false,custom,owed:null});
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const fresh=()=>({v:1,month:ym(new Date()),rate:11.6,rateMode:'auto',live:null,fee:0,income:0,items:[],cats:starter(),history:[],
- inv:{biz:{name:'',phone:'',email:'',addr:'',pay:'',notes:'Thank you for your business.',prefix:'INV-'},next:1,list:[]},owed:[],goals:[]});
-const up=r=>{const f=fresh(),ri=r.inv||{};return{...f,...r,cats:Array.isArray(r.cats)&&r.cats.length?r.cats:legacy(),inv:{...f.inv,...ri,biz:{...f.inv.biz,...(ri.biz||{})},list:Array.isArray(ri.list)?ri.list:[]},owed:Array.isArray(r.owed)?r.owed:[],goals:Array.isArray(r.goals)?r.goals:[]}};
+ inv:{biz:{name:'',phone:'',email:'',addr:'',pay:'',notes:'Thank you for your business.',prefix:'INV-'},next:1,list:[]},owed:[],goals:[],rem:{on:true,days:2}});
+const up=r=>{const f=fresh(),ri=r.inv||{};return{...f,...r,cats:Array.isArray(r.cats)&&r.cats.length?r.cats:legacy(),inv:{...f.inv,...ri,biz:{...f.inv.biz,...(ri.biz||{})},list:Array.isArray(ri.list)?ri.list:[]},owed:Array.isArray(r.owed)?r.owed:[],goals:Array.isArray(r.goals)?r.goals:[],rem:{...f.rem,...(r.rem||{})}}};
 const TG=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)?Telegram.WebApp:null;
 const CS=TG&&TG.isVersionAtLeast&&TG.isVersionAtLeast('6.9')?TG.CloudStorage:null;
 const OWNER=null; // optional: put your numeric Telegram ID here to lock the app to your account
@@ -337,7 +345,7 @@ const find=id=>S.items.find(i=>i.id===id);
 const mLabel=m=>{const[y,mo]=m.split('-').map(Number);return y&&mo?new Date(y,mo-1,1).toLocaleString('en-US',{month:'long',year:'numeric'}):m};
 
 let tSave,chain=Promise.resolve();
-function save(){clearTimeout(tSave);tSave=setTimeout(()=>{const str=JSON.stringify(S);let local=true;try{localStorage.setItem(KEY,str)}catch(e){local=false}
+function save(){if(typeof syncRem==='function')syncRem();clearTimeout(tSave);tSave=setTimeout(()=>{const str=JSON.stringify(S);let local=true;try{localStorage.setItem(KEY,str)}catch(e){local=false}
  if(!CS||!ready){$('status').textContent=local?'Saved on this device · '+hhmm():'Could not save here; download a backup to keep your data';return}
  $('status').textContent='Saving to Telegram…';
  chain=chain.then(()=>cloudSave(str)).then(()=>{$('status').textContent='Synced to your Telegram account · '+hhmm()},()=>{$('status').textContent='Telegram sync failed; saved on this device only'})},600)}
@@ -356,7 +364,7 @@ function rowHTML(i,c){const sym=i.cur==='USD'?'$':'GH¢';
  const pre=`<button type="button" class="cur" data-f="cur" aria-label="Switch currency">${sym}</button>`;
  return `<div class="row${i.used?' done':''}" data-id="${esc(i.id)}">
  <label class="chk"><input type="checkbox" data-f="used"${i.used?' checked':''}><span class="box"></span><span class="sr">Used: fill actual with budget</span></label>
- <div class="nm"><input class="name" data-f="name" value="${esc(i.name)}" aria-label="Item name"><div class="meta"></div><button type="button" class="lnk ps" data-f="pause">${i.paused?'Resume':'Pause'}</button></div>
+ <div class="nm"><input class="name" data-f="name" value="${esc(i.name)}" aria-label="Item name"><div class="meta"></div><button type="button" class="lnk ps" data-f="pause">${i.paused?'Resume':'Pause'}</button>${c.flow==='out'?`<button type="button" class="lnk ps" data-f="due">${i.due?'Due on the '+ord(i.due):'Set due day'}</button>`:''}<button type="button" class="lnk ps" data-f="rc">${(i.rc||[]).length?`Receipt (${i.rc.length})`:'Add receipt'}</button></div>
  <label class="fld fb"><span>Budget</span><span class="in">${pre}<input data-f="budget" inputmode="decimal" value="${esc(v(i.budget))}"></span></label>
  <label class="fld fa"><span>${c.flow==='in'?'Received':'Actual spend'}</span><span class="in"><i>${sym}</i><input data-f="actual" inputmode="decimal" placeholder="—" value="${esc(v(i.actual))}"></span></label>
  ${c.owed?`<label class="fld fo"><span>${c.flow==='in'?'They still owe':'Balance owed'}</span><span class="in"><i>${sym}</i><input data-f="owed" inputmode="decimal" placeholder="Optional" value="${esc(v(i.owed))}"></span></label>`:''}
@@ -401,7 +409,7 @@ function renderHist(){const h=S.history||[];
   return `<tr><td>${esc(mLabel(r.month))}</td><td>${gh(r.bud)}</td><td>${gh(r.act)}</td><td class="${d<0?'over':'under'}">${gh(d)}</td><td>${gh(r.recv)}</td><td>${esc(Number(r.rate).toFixed(2))}</td><td><button class="del" data-hdel="${ix}" aria-label="Remove month">×</button></td></tr>`}).join('')}</tbody></table>`
   :'<p>Months you close appear here with their totals.</p>'}
 
-function renderAll(){$('month').value=S.month;$('rate').value=S.rate;$('fee').value=S.fee||'';$('income').value=S.income||'';renderLedger();summary();renderHist();renderInv();renderOwed();renderGoals()}
+function renderAll(){$('month').value=S.month;$('rate').value=S.rate;$('fee').value=S.fee||'';$('income').value=S.income||'';renderLedger();summary();renderHist();renderInv();renderOwed();renderGoals();if(typeof renderRem==='function')renderRem()}
 const refreshAll=()=>{document.querySelectorAll('.row').forEach(r=>refreshRow(r,find(r.dataset.id)));summary()};
 
 const L=$('ledger');
@@ -423,6 +431,8 @@ L.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.add){const c=catOf(b.dataset.add),it=mk(c.flow==='in'?'Repayment from…':c.k==='debt'?'Debt payment':'New item',c.k,c.cur,0,true);S.items.push(it);renderLedger();summary();save();
   const n=document.querySelector(`.row[data-id="${it.id}"] .name`);n.focus();n.select();return}
  const row=b.closest('.row');if(!row)return;const i=find(row.dataset.id);
+ if(b.dataset.f==='due'){dueDialog(i);return}
+ if(b.dataset.f==='rc'){rcDialog(i,`${i.name} · ${mLabel(S.month)}`);return}
  if(b.dataset.f==='pause'){i.paused=!i.paused;if(i.paused){i.used=false;i.actual=null}renderLedger();summary();save();toast(i.paused?`${i.name} paused`:`${i.name} back on`);return}
  if(b.dataset.f==='del'){snap();S.items=S.items.filter(x=>x!==i);renderLedger();summary();save();toast(`Removed ${i.name}`,true)}
  if(b.dataset.f==='cur'){const r=i.cur==='USD'?1/S.rate:S.rate,k=x=>x==null?null:+(x*(r||1)).toFixed(2);i.cur=i.cur==='USD'?'GHS':'USD';i.budget=k(i.budget)??0;i.actual=k(i.actual);i.owed=k(i.owed);renderLedger();summary();save()}});
@@ -481,7 +491,7 @@ $('bNew').onclick=()=>dialog(`<h2>Start ${esc(mLabel(nextM(S.month)))}?</h2><p>A
  <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Start new month</button></div>`,()=>{
  const arch=$('oA').checked,roll=$('oR').checked;snap();const t=totals();
  if(arch)S.history.unshift({month:S.month,bud:+t.ob.toFixed(2),act:+t.oa.toFixed(2),recv:+t.ia.toFixed(2),rate:S.rate});
- for(const i of S.items){if(roll&&i.owed!=null&&i.actual!=null)i.owed=Math.max(0,+(i.owed-i.actual).toFixed(2));i.actual=null;i.used=false}
+ for(const i of S.items){if(roll&&i.owed!=null&&i.actual!=null)i.owed=Math.max(0,+(i.owed-i.actual).toFixed(2));i.actual=null;i.used=false;i.rc=[]}
  S.month=nextM(S.month);renderAll();save();toast(`${mLabel(S.month)} started`,true)},'Start new month');
 
 $('bDef').onclick=()=>dialog(`<h2>Reset to starter sections?</h2><p>This clears every section and item and puts back the empty starter sections. Past months and invoices stay. You can undo straight after.</p>
@@ -538,7 +548,7 @@ function renderEd(){const x=getInv(),[lb,k]=stat(x),F=(key,label,extra='')=>`<la
  <div class="egrid" style="margin-top:18px">${F('del','Delivery fee',' inputmode="decimal" placeholder="0"')}${F('disc','Discount',' inputmode="decimal" placeholder="0"')}${F('tax','Tax or levy %',' inputmode="decimal" placeholder="0"')}</div>
  <label class="f wide">Note on the invoice<textarea data-k="notes">${esc(x.notes||'')}</textarea></label>
  <div class="tots" id="tots"></div>
- <div class="btns ebtns"><button class="btn pri" data-act="pdf">Open as PDF</button><button class="btn" data-act="paid">${x.status==='paid'?'Mark unpaid':'Mark paid'}</button>${x.status==='draft'?'<button class="btn" data-act="sent">Mark sent</button>':''}<button class="btn" data-act="dup">Duplicate</button><button class="btn dz" data-act="del">Delete</button></div>`;
+ <div class="btns ebtns"><button class="btn pri" data-act="pdf">Open as PDF</button><button class="btn" data-act="paid">${x.status==='paid'?'Mark unpaid':'Mark paid'}</button>${x.status==='draft'?'<button class="btn" data-act="sent">Mark sent</button>':''}<button class="btn" data-act="rc">${(x.rc||[]).length?`Photos (${x.rc.length})`:'Add photo'}</button><button class="btn" data-act="dup">Duplicate</button><button class="btn dz" data-act="del">Delete</button></div>`;
  refreshTots()}
 function refreshTots(){const x=getInv();if(!x)return;const t=invTot(x),c=x.cur;
  document.querySelectorAll('#lines .ln').forEach(r=>{const l=x.lines[+r.dataset.li];r.querySelector('.la').textContent=fm((+l.q||0)*(+l.p||0),c)});
@@ -563,6 +573,7 @@ ED.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)ret
  if(a==='dup'){newInv(x);toast('Copied into a new invoice');return}
  if(a==='del'){dialog(`<h2>Delete ${esc(x.no)}?</h2><p>You can undo straight after.</p><div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Delete</button></div>`,()=>{snap();S.inv.list=S.inv.list.filter(y=>y!==x);curInv=null;renderInv();save();toast(`Deleted ${x.no}`,true)},'Delete invoice');return}
  if(a==='paid'){markPaid(x);return}
+ if(a==='rc'){rcDialog(x,`${x.no} · ${x.client||'Invoice'}`,()=>renderEd());return}
  if(a==='pdf')openPdf(x)});
 function markPaid(x){if(x.status==='paid'){x.status='sent';x.paidAt=null;renderEd();save();toast(`${x.no} marked unpaid`);return}
  const ins=S.cats.filter(c=>c.flow==='in'),t=+invTot(x).total.toFixed(2);
@@ -582,6 +593,60 @@ function openPdf(x){const b=S.inv.biz,lines=x.lines.filter(l=>(l.d||'').trim()||
  const w=window.open(url,'_blank');if(!w)location.href=url}
 
 
+
+
+// ---------- App updates: check for a newer published version, reload without closing Telegram ----------
+const APPV='2026-12-09.1';
+async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
+function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+ const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);
+ if(CS&&ready)chain.then(()=>cloudSave(JSON.stringify(S))).finally(go);else go()}
+$('upd').onclick=async()=>{$('updMsg').textContent='Checking for updates…';const v=await latestV();
+ if(v&&v!==APPV){$('updMsg').textContent='Updating…';reloadApp()}
+ else if(v){$('updMsg').textContent='You have the latest version.';setTimeout(()=>{$('updMsg').textContent=''},4000)}
+ else{$('updMsg').textContent='Could not check. Reloading anyway…';reloadApp()}};
+setTimeout(async()=>{const v=await latestV();if(v&&v!==APPV){$('updBar').classList.add('new');$('updMsg').textContent='A new version is ready.';$('upd').textContent='Update now'}},4000);
+// ---------- Server: reminders + receipts ----------
+const WK='https://budgetwise-api.tenplusdigitalone.workers.dev';
+const ord=n=>n+(n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10===3&&n!==13?'rd':'th');
+const INIT=()=>TG&&TG.initData||'';
+function dueDialog(i){dialog(`<h2>When is ${esc(i.name)} due?</h2><p>Pick the day of the month. Budget Wise reminds you before it, until you tick it as used.</p>
+ <label class="fl">Day of the month<select id="dd"><option value="">No due day</option>${[...Array(31)].map((_,n)=>`<option value="${n+1}"${i.due===n+1?' selected':''}>${ord(n+1)}</option>`).join('')}</select></label>
+ <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Save</button></div>`,()=>{const d=+$('dd').value||null;i.due=d;renderLedger();save();toast(d?`${i.name} is due on the ${ord(d)}`:'Due day removed')},'Save')}
+function remPayload(){const r=S.rem||{},bills=[],owed=[],inv=[];
+ for(const i of S.items){const c=catOf(i.cat);if(!c||c.flow!=='out'||i.paused||!i.due)continue;bills.push({n:i.name,a:+i.budget||0,c:i.cur,d:i.due,u:!!i.used})}
+ for(const x of S.owed){const[,k]=oStat(x);if(k==='paid'||x.off||!x.due)continue;owed.push({n:x.who||'Someone',a:+balOf(x).toFixed(2),c:x.cur,due:x.due})}
+ for(const x of S.inv.list){if(x.status!=='sent'||!x.due)continue;inv.push({no:x.no,cl:x.client,a:+invTot(x).total.toFixed(2),c:x.cur,due:x.due})}
+ return{on:r.on!==false,days:+r.days||0,month:S.month,bills,owed,inv}}
+let tRem,remBusy=false;
+function syncRem(force){if(!INIT())return;clearTimeout(tRem);tRem=setTimeout(async()=>{const data=remPayload(),sig=JSON.stringify(data);
+ let last='';try{last=localStorage.getItem('bw-remsig')||''}catch(e){}if(!force&&sig===last)return;
+ try{const r=await fetch(WK+'/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({init:INIT(),data})});const j=await r.json().catch(()=>({}));
+  if(r.ok){try{localStorage.setItem('bw-remsig',sig)}catch(e){}$('remSt').textContent=`Reminders up to date: ${data.bills.length} bill${data.bills.length===1?'':'s'} with due days, ${data.owed.length} promised payment${data.owed.length===1?'':'s'}, ${data.inv.length} invoice${data.inv.length===1?'':'s'}.`}
+  else $('remSt').textContent='Reminder server: '+(j.error||('error '+r.status))}catch(e){$('remSt').textContent='Could not reach the reminder server right now.'}},force?0:2500)}
+function renderRem(){const r=S.rem||{};$('remOn').checked=r.on!==false;$('remDays').value=String(r.days??2);if(!INIT())$('remSt').textContent='Reminders work when you open Budget Wise inside Telegram.'}
+$('remOn').onchange=e=>{S.rem.on=e.target.checked;save();syncRem(true)};
+$('remDays').onchange=e=>{S.rem.days=+e.target.value;save();syncRem(true)};
+$('remTest').onclick=async()=>{if(!INIT()){toast('Open Budget Wise inside Telegram to test reminders');return}
+ syncRem(true);await new Promise(r=>setTimeout(r,1200));
+ try{const r=await fetch(WK+'/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({init:INIT()})});const j=await r.json().catch(()=>({}));
+  toast(r.ok?'Test reminder sent. Check your Budget Wise chat.':'Not sent: '+(j.error||r.status))}catch(e){toast('Could not reach the reminder server')}};
+// Receipts: photos are sent to the user's own Budget Wise chat; the app keeps the Telegram file ids.
+const photoURL=f=>`${WK}/photo?f=${encodeURIComponent(f)}&init=${encodeURIComponent(INIT())}`;
+function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const m=1600,k=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');
+ c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('could not read photo')),'image/jpeg',.82)};img.onerror=()=>rej(new Error('could not read photo'));img.src=u})}
+function rcDialog(o,caption,after){if(!INIT()){toast('Receipt photos work when you open Budget Wise inside Telegram');return}
+ const draw=()=>{const L=o.rc||[];dialog(`<h2>Receipts</h2><p>${esc(caption)}. Photos are kept in your Budget Wise chat in Telegram, so they are on all your devices.</p>
+  <div class="rcg">${L.map((f,n)=>`<figure><img src="${esc(photoURL(f))}" alt="Receipt ${n+1}" data-big="${n}"><button data-rm="${n}" aria-label="Remove photo">×</button></figure>`).join('')}</div>
+  <input type="file" id="rcf" accept="image/*" hidden><div class="btns"><button class="btn" data-x>Done</button><button class="btn pri" id="rcAdd">Add a photo</button></div><p class="note" id="rcSt"></p>`);
+  $('rcAdd').onclick=()=>$('rcf').click();
+  $('rcf').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('rcSt').textContent='Uploading…';$('rcAdd').disabled=true;
+   try{const b=await shrink(f),fd=new FormData();fd.append('init',INIT());fd.append('caption','Receipt · '+caption);fd.append('photo',b,'receipt.jpg');
+    const r=await fetch(WK+'/receipt',{method:'POST',body:fd}),j=await r.json().catch(()=>({}));if(!r.ok||!j.file_id)throw new Error(j.error||('error '+r.status));
+    (o.rc=o.rc||[]).push(j.file_id);save();renderLedger();after&&after();draw();toast('Receipt saved')}catch(err){$('rcSt').textContent='Not saved: '+err.message;$('rcAdd').disabled=false}};
+  $('dlg').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{o.rc.splice(+b.dataset.rm,1);save();renderLedger();after&&after();draw();toast('Removed here. The photo stays in your Budget Wise chat.')});
+  $('dlg').querySelectorAll('[data-big]').forEach(im=>im.onclick=()=>dialog(`<img class="rcbig" src="${esc(im.src)}" alt="Receipt"><div class="btns"><button class="btn pri" id="rcBack">Back</button></div>`)||($('rcBack').onclick=draw))};
+ draw()}
 // ---------- Trend ----------
 let trendRO=null;
 function drawTrend(){const el=$('trend');if(!el)return;const t=totals();
