@@ -639,7 +639,7 @@ function openPdf(x){const b=S.inv.biz,lines=x.lines.filter(l=>(l.d||'').trim()||
 
 
 // ---------- App updates: check for a newer published version, reload without closing Telegram ----------
-const APPV='2026-12-09.9';
+const APPV='2026-12-09.10';
 async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
 function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);
@@ -717,7 +717,7 @@ function renderCashTop(){const keep=document.activeElement;const acc=$('accs');a
 $('accs').addEventListener('click',e=>{const b=e.target.closest('[data-adel]');if(!b)return;snap();const x=S.cash.splice(+b.dataset.adel,1)[0];document.activeElement.blur();renderCash();save();toast(`Removed ${x.name||'account'}`,true)});
 $('cpInvChk').onchange=e=>{S.cpInv=e.target.checked;renderCash();save()};
 // ---------- Investments ----------
-const VT=['Stocks','Treasury bill','Fixed deposit','Mutual fund','Crypto','Bond','Business stake','Other'];
+const VT=['Stocks','Treasury bill','Fixed deposit','Money market fund','Savings plan','Mutual fund','Crypto','Bond','Business stake','Other'];
 const KNOWN=['GHS','USD','NGN'];
 const dBetween=(a,b)=>{const n=Math.round((new Date(b+'T00:00')-new Date(a+'T00:00'))/864e5);return isFinite(n)?n:0};
 // Interest-bearing (T-bills, fixed deposits): simple interest a year on the amount paid, from the start date, stopping at maturity.
@@ -738,7 +738,7 @@ function renderInvest(){const L=S.invest||[];let now=0,put=0,skip=0;for(const x 
   const live=x.sym?`<div class="vt"><b>${esc(x.code||x.sym)}</b> · ${esc(x.exch||'')}${+x.qty?` · ${esc(String(+x.qty))} share${+x.qty===1?'':'s'}`:''}${x.px!=null?` · ${fm(x.px,x.pxCur||x.cur)} a share${x.pxChg!=null?` <span class="${x.pxChg>=0?'gain':'loss'}">${x.pxChg>=0?'+':''}${(+x.pxChg).toFixed(2)}% today</span>`:''}`:' · price not loaded yet'}</div>`:'';
   return `<article class="vc"${x.closed?' style="opacity:.6"':''}><div class="vt">${esc(x.type||'Investment')}${x.where?' · '+esc(x.where):''}${x.closed?' · Closed':''}</div><h3>${esc(x.name||'Investment')}</h3>${live}
   <div class="vn"><span>Now <b>${fm(val,x.cur)}</b></span><span>Put in ${fm(+x.amt||0,x.cur)}</span><span class="${gg>=0?'gain':'loss'}">${gg>=0?'+':'−'}${fm(Math.abs(gg),x.cur)}${+x.amt?` (${pc>=0?'+':''}${pc.toFixed(1)}%)`:''}</span>${x.cur!=='GHS'&&KNOWN.includes(x.cur)?`<span class="vt">≈ ${gh(toG(val,x.cur))}</span>`:''}</div>
-  ${accrues(x)?`<div class="vt">Worked out from ${esc(String(+x.rate))}% a year${x.mat?` · <b>${fm(accrued(x,x.mat),x.cur)}</b> at maturity (${fm(accrued(x,x.mat)-(+x.amt),x.cur)} interest)`:''}</div>`:''}
+  ${accrues(x)?`<div class="vt">Worked out from ${esc(String(+x.rate))}% a year · about ${fm(+x.amt*(+x.rate/100)/365,x.cur)} a day${x.mat?` · <b>${fm(accrued(x,x.mat),x.cur)}</b> at maturity (${fm(accrued(x,x.mat)-(+x.amt),x.cur)} interest)`:''}</div>`:''}
   ${x.sym?'':`<div class="vt">${x.rate?esc(String(x.rate))+'% a year · ':''}${x.mat?(dl>0?`Matures ${esc(dLabel(x.mat))}, in ${dl} day${dl===1?'':'s'}`:dl===0?'Matures today':`Matured ${esc(dLabel(x.mat))}`):'No maturity date'}</div>`}
   <div class="btns">${x.sym||accrues(x)?'':`<button class="btn" data-vval="${esc(x.id)}">Update value</button>`}<button class="btn" data-vedit="${esc(x.id)}">Edit</button></div></article>`}).join('')
   :'<p class="iempty">No investments yet. Tap <b>Add investment</b>. For shares, search the company and the price updates by itself.</p>';
