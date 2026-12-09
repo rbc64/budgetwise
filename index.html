@@ -250,6 +250,7 @@ body:not([data-tab=budget]) .fab{display:none}
 .vc{border-radius:14px;padding:16px;background:color-mix(in srgb,var(--c6) 9%,var(--bg));border:1px solid color-mix(in srgb,var(--c6) 30%,var(--rule));display:grid;gap:6px}
 .vc h3{margin:0;font:700 20px/1.2 'Libre Caslon Text',Georgia,serif;color:var(--c6)}.vc .vt{font-size:13px;color:var(--mut)}
 .vc .vn{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px}.vc .vn b{font-size:20px}.gain{color:var(--c5);font-weight:600}.loss{color:var(--over);font-weight:600}
+.vres{display:grid;gap:6px;margin:-4px 0 10px;max-height:260px;overflow:auto}.vr{display:grid;text-align:left;gap:2px;padding:10px 12px;min-height:48px;border:1px solid var(--rule);border-radius:8px;background:var(--field);color:var(--ink);font-size:15px}.vr span{font-size:13px;color:var(--mut)}.vr:hover{border-color:var(--c6)}
 .pv .ikp>div:first-child{background:var(--c6);color:var(--onc)}
 </style>
 <section class="band pc">
@@ -258,12 +259,13 @@ body:not([data-tab=budget]) .fab{display:none}
   <div class="cp-eq" id="cpEq"></div>
   <label class="opt" style="display:flex;gap:10px;align-items:center;min-height:44px;margin-top:8px;font-size:15px"><input type="checkbox" id="cpInvChk" style="width:20px;height:20px;accent-color:var(--c3)"> Count unpaid invoices as money owed to me</label>
   <h2 style="font-size:22px;margin:24px 0 6px">Where your cash is</h2>
-  <p class="note" style="margin:0 0 6px">Update these whenever you check your MoMo, bank or wallet. Dollar balances are converted at your rate.</p>
+  <p class="note" style="margin:0 0 6px">Update these whenever you check your MoMo, bank or wallet. Dollar and naira balances are converted at today’s rate.</p>
   <div id="accs"></div>
   <h2 style="font-size:22px;margin:28px 0 6px">Past months</h2><div id="cpHist"></div>
 </section>
 <section class="band pv">
   <div class="ih"><div><h1>Investments</h1><p class="mut">Treasury bills, fixed deposits, stocks, crypto and the rest. Kept apart from your cash.</p></div><button class="btn pri" id="vNew">+ Add investment</button></div>
+  <p class="upd" style="margin:-6px 0 12px"><span id="vRefSt">Share prices update by themselves while this tab is open.</span><button class="lnk" id="vRef">Refresh prices</button></p>
   <div class="ikp"><div><h3>Value now</h3><div class="kv" id="vNow"></div><div class="ks" id="vNowS"></div></div><div><h3>Put in</h3><div class="kv" id="vIn"></div></div><div><h3>Gain or loss</h3><div class="kv" id="vG"></div></div></div>
   <div class="gl" id="vlist"></div>
 </section>
@@ -372,7 +374,8 @@ const num=s=>{s=String(s??'').replace(/[^0-9.\-]/g,'');if(!s||s==='-'||s==='.')r
 const f2=n=>Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const gh=n=>(n<0?'−':'')+'GH¢ '+f2(n), usd=n=>(n<0?'−':'')+'$'+f2(n);
 const v=n=>n==null?'':String(n);
-const toG=(a,cur)=>a==null?0:cur==='USD'?a*S.rate*(1+(S.fee||0)/100):a;
+const toG=(a,cur)=>a==null?0:cur==='USD'?a*S.rate*(1+(S.fee||0)/100):cur==='NGN'?a*(S.ngnRate||0.0082):a;
+const ngn=n=>(n<0?'−':'')+'₦'+f2(n);
 const find=id=>S.items.find(i=>i.id===id);
 const mLabel=m=>{const[y,mo]=m.split('-').map(Number);return y&&mo?new Date(y,mo-1,1).toLocaleString('en-US',{month:'long',year:'numeric'}):m};
 
@@ -472,12 +475,13 @@ L.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
 $('month').onchange=e=>{if(e.target.value){S.month=e.target.value;summary();save()}};
 $('rate').oninput=e=>{const n=num(e.target.value);if(n>0){S.rate=n;S.rateMode='manual';rateLine();refreshAll();save()}};
 // Live USD→GHS rate: two free sources, the second is a backup. Typing a rate switches to manual.
+const ngnOf=d=>d.rates?d.rates.NGN:d.usd&&d.usd.ngn;
 const SRC=[['https://open.er-api.com/v6/latest/USD',d=>d.rates&&d.rates.GHS,'ExchangeRate-API'],
  ['https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json',d=>d.usd&&d.usd.ghs,'Currency API (jsDelivr)']];
-let liveFail=false,fetching=null;
+let liveFail=false,fetching=null,lastJ=null;
 function fetchRate(){return fetching||(fetching=(async()=>{for(const[u,pick,name]of SRC){try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),7000);
- const r=await fetch(u,{cache:'no-store',signal:ctl.signal});clearTimeout(tm);if(!r.ok)continue;const v=Number(pick(await r.json()));
- if(v>1&&v<1000)return{rate:+v.toFixed(4),src:name,at:Date.now()}}catch(e){}}return null})().finally(()=>{fetching=null}))}
+ const r=await fetch(u,{cache:'no-store',signal:ctl.signal});clearTimeout(tm);if(!r.ok)continue;const jj=await r.json();lastJ=jj;const v=Number(pick(jj));
+ if(v>1&&v<1000){const j2=lastJ;const n=Number(ngnOf(j2));return{rate:+v.toFixed(4),src:name,at:Date.now(),ngn:n>100?v/n:null}}}catch(e){}}return null})().finally(()=>{fetching=null}))}
 function rateLine(){const L=S.live,el=$('rline');el.textContent='';const t=document.createElement('span');
  const when=L?new Date(L.at).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
  if(S.rateMode==='manual'){t.textContent='Your own rate.'+(L?` Live rate is GH¢ ${L.rate.toFixed(2)} (${L.src}, ${when}).`:'');el.append(t);
@@ -486,7 +490,7 @@ function rateLine(){const L=S.live,el=$('rline');el.textContent='';const t=docum
   const b=document.createElement('button');b.textContent='Refresh';b.onclick=()=>applyLive(true);el.append(b)}
  if(liveFail&&S.rateMode==='manual'){const w=document.createElement('span');w.textContent='(live rate unavailable right now)';el.append(w)}}
 function applyLive(manualTap){rateLine();fetchRate().then(l=>{liveFail=!l;
- if(l){S.live=l;if(S.rateMode!=='manual'){S.rate=+l.rate.toFixed(2);$('rate').value=S.rate;refreshAll()}save()}
+ if(l){S.live=l;if(l.ngn)S.ngnRate=+l.ngn.toFixed(6);if(S.rateMode!=='manual'){S.rate=+l.rate.toFixed(2);$('rate').value=S.rate;refreshAll()}save()}
  else if(manualTap)toast('Could not reach the rate service. Check your connection.');
  rateLine()})}
 $('fee').oninput=e=>{S.fee=num(e.target.value)||0;refreshAll();save()};
@@ -555,7 +559,7 @@ let curInv=null;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const addDays=(s,n)=>{const[y,m,d]=s.split('-').map(Number),t=new Date(y,m-1,d+n);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 const dLabel=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
-const fm=(n,c)=>c==='USD'?usd(n):gh(n);
+const fm=(n,c)=>c==='USD'?usd(n):c==='NGN'?ngn(n):(c&&c!=='GHS'?(n<0?'−':'')+c+' '+f2(n):gh(n));
 function invTot(x){const sub=x.lines.reduce((a,l)=>a+(+l.q||0)*(+l.p||0),0),disc=+x.disc||0,del=+x.del||0,base=sub-disc+del,tax=base*(+x.tax||0)/100;return{sub,disc,del,tax,total:base+tax}}
 function stat(x){if(x.status==='paid')return['Paid','paid'];if(x.status!=='sent')return['Draft','draft'];return x.due&&x.due<today()?['Overdue','late']:['Sent','sent']}
 const getInv=()=>S.inv.list.find(x=>x.id===curInv);
@@ -629,7 +633,7 @@ function openPdf(x){const b=S.inv.biz,lines=x.lines.filter(l=>(l.d||'').trim()||
 
 
 // ---------- App updates: check for a newer published version, reload without closing Telegram ----------
-const APPV='2026-12-09.6';
+const APPV='2026-12-09.7';
 async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
 function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);
@@ -692,48 +696,76 @@ function renderCash(){const c=cashPos();$('cpBig').textContent=gh(c.pos);$('cpHe
  $('cpEq').innerHTML=`<div><span>Cash you have</span><span>${gh(c.have)}</span></div><div><span>+ Owed to you</span><span>${gh(c.ow)}</span></div>${S.cpInv!==false?`<div><span>+ Unpaid invoices</span><span>${gh(c.inv)}</span></div>`:''}<div><span>− You owe</span><span>${gh(c.io)}</span></div><div class="gt"><span>Cash position</span><span>${gh(c.pos)}</span></div>`;
  const A=S.cash||[];if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#accs'))return;
  $('accs').innerHTML=A.length?A.map((x,i)=>`<div class="acc" data-ai="${i}"><label class="an"><span>Account</span><input data-ak="name" value="${esc(x.name)}" placeholder="For example: MTN MoMo"></label>
-  <label class="ac"><span>Currency</span><select data-ak="cur"><option value="GHS"${x.cur==='GHS'?' selected':''}>GH¢</option><option value="USD"${x.cur==='USD'?' selected':''}>US $</option></select></label>
+  <label class="ac"><span>Currency</span><select data-ak="cur"><option value="GHS"${x.cur==='GHS'?' selected':''}>GH¢</option><option value="USD"${x.cur==='USD'?' selected':''}>US $</option><option value="NGN"${x.cur==='NGN'?' selected':''}>Naira ₦</option></select></label>
   <label class="abl"><span>Balance</span><input class="ab" data-ak="bal" inputmode="decimal" value="${esc(v(x.bal))}"></label><button class="del ax" data-adel="${i}" aria-label="Remove account">×</button>
-  <div class="au">${x.at?'Updated '+esc(dLabel(x.at)):'Not updated yet'}${x.cur==='USD'&&x.bal?' · ≈ '+gh(toG(+x.bal,'USD')):''}</div></div>`).join('')
+  <div class="au">${x.at?'Updated '+esc(dLabel(x.at)):'Not updated yet'}${x.cur!=='GHS'&&x.bal?' · ≈ '+gh(toG(+x.bal,x.cur)):''}</div></div>`).join('')
   :'<p class="iempty">Add where you keep money: MoMo, each bank account, cash at home. Just the balance, nothing else.</p>';
  const h=(S.history||[]).filter(x=>x.cp!=null);
  $('cpHist').innerHTML=h.length?`<table><thead><tr><th>Month</th><th>Cash held</th><th>Cash position</th></tr></thead><tbody>${h.map(x=>`<tr><td>${esc(mLabel(x.month))}</td><td>${gh(x.cash||0)}</td><td class="${x.cp<0?'over':'under'}">${gh(x.cp)}</td></tr>`).join('')}</tbody></table>`:'<p class="mut" style="font-size:14px">Each time you start a new month, your cash position is saved here.</p>'}
 $('aNew').onclick=()=>{(S.cash=S.cash||[]).push({id:uid(),name:'',cur:'GHS',bal:null,at:''});renderCash();save();const r=document.querySelectorAll('#accs [data-ak=name]');r.length&&r[r.length-1].focus()};
 $('accs').addEventListener('input',e=>{const el=e.target,k=el.dataset.ak,row=el.closest('[data-ai]');if(!k||!row)return;const x=S.cash[+row.dataset.ai];
- x[k]=k==='bal'?num(el.value):el.value;if(k==='bal'||k==='cur')x.at=today();row.querySelector('.au').textContent='Updated '+dLabel(x.at||today())+(x.cur==='USD'&&x.bal?' · ≈ '+gh(toG(+x.bal,'USD')):'');
+ x[k]=k==='bal'?num(el.value):el.value;if(k==='bal'||k==='cur')x.at=today();row.querySelector('.au').textContent='Updated '+dLabel(x.at||today())+(x.cur!=='GHS'&&x.bal?' · ≈ '+gh(toG(+x.bal,x.cur)):'');
  const a=document.activeElement;renderCashTop();save()});
 function renderCashTop(){const keep=document.activeElement;const acc=$('accs');acc.dataset.lock='1';const c=cashPos();$('cpBig').textContent=gh(c.pos);$('cpHero').classList.toggle('neg',c.pos<0);
  $('cpEq').innerHTML=`<div><span>Cash you have</span><span>${gh(c.have)}</span></div><div><span>+ Owed to you</span><span>${gh(c.ow)}</span></div>${S.cpInv!==false?`<div><span>+ Unpaid invoices</span><span>${gh(c.inv)}</span></div>`:''}<div><span>− You owe</span><span>${gh(c.io)}</span></div><div class="gt"><span>Cash position</span><span>${gh(c.pos)}</span></div>`}
 $('accs').addEventListener('click',e=>{const b=e.target.closest('[data-adel]');if(!b)return;snap();const x=S.cash.splice(+b.dataset.adel,1)[0];document.activeElement.blur();renderCash();save();toast(`Removed ${x.name||'account'}`,true)});
 $('cpInvChk').onchange=e=>{S.cpInv=e.target.checked;renderCash();save()};
 // ---------- Investments ----------
-const VT=['Treasury bill','Fixed deposit','Stocks','Mutual fund','Crypto','Bond','Business stake','Other'];
-function renderInvest(){const L=S.invest||[];let now=0,put=0;for(const x of L){if(x.closed)continue;now+=toG(+x.value||+x.amt||0,x.cur);put+=toG(+x.amt||0,x.cur)}
- const g=now-put,open=L.filter(x=>!x.closed).length;$('vNow').textContent=gh(now);$('vNowS').textContent=open?`${open} open`:'Nothing yet';$('vIn').textContent=gh(put);$('vG').textContent=(g>=0?'+':'')+gh(g);$('vG').className='kv '+(g>=0?'gain':'loss');
+const VT=['Stocks','Treasury bill','Fixed deposit','Mutual fund','Crypto','Bond','Business stake','Other'];
+const KNOWN=['GHS','USD','NGN'];
+const valOf=x=>x.sym&&+x.qty&&x.px!=null?(+x.qty)*x.px:(+x.value||+x.amt||0);
+let qAt=null,qBusy=false;
+async function refreshQuotes(manual){const L=(S.invest||[]).filter(x=>x.sym&&!x.closed);if(!L.length||qBusy){if(manual)toast('No listed stocks to refresh');return}
+ qBusy=true;$('vRefSt').textContent='Getting prices…';
+ try{const r=await fetch(WK+'/quote?s='+encodeURIComponent([...new Set(L.map(x=>x.sym))].join(','))),j=await r.json();let n=0;
+  for(const x of L){const q=(j.quotes||{})[x.sym];if(q&&q.price!=null){x.px=q.price;x.pxCur=q.cur;x.pxChg=q.change;x.pxAt=Date.now();x.pxName=q.name;if(KNOWN.includes(q.cur))x.cur=q.cur;n++}}
+  qAt=Date.now();renderInvest();renderCash&&renderCash();save();$('vRefSt').textContent=n?`Prices updated ${hhmm()}`:'Could not get prices right now.'}
+ catch(e){$('vRefSt').textContent='Could not reach the price server.'}qBusy=false}
+function renderInvest(){const L=S.invest||[];let now=0,put=0,skip=0;for(const x of L){if(x.closed)continue;if(!KNOWN.includes(x.cur||'GHS')){skip++;continue}now+=toG(valOf(x),x.cur);put+=toG(+x.amt||0,x.cur)}
+ const g=now-put,open=L.filter(x=>!x.closed).length;$('vNow').textContent=gh(now);$('vNowS').textContent=(open?`${open} open`:'Nothing yet')+(skip?` · ${skip} in other currencies not added`:'');$('vIn').textContent=gh(put);$('vG').textContent=(g>=0?'+':'')+gh(g);$('vG').className='kv '+(g>=0?'gain':'loss');
  const sorted=L.slice().sort((a,b)=>(a.closed?1:0)-(b.closed?1:0)||(a.mat||'9999').localeCompare(b.mat||'9999'));
- $('vlist').innerHTML=sorted.length?sorted.map(x=>{const val=+x.value||+x.amt||0,gg=val-(+x.amt||0),pc=+x.amt?gg/x.amt*100:0,dl=x.mat?Math.round((new Date(x.mat+'T00:00')-new Date(today()+'T00:00'))/864e5):null;
-  return `<article class="vc"${x.closed?' style="opacity:.6"':''}><div class="vt">${esc(x.type||'Investment')}${x.where?' · '+esc(x.where):''}${x.closed?' · Closed':''}</div><h3>${esc(x.name||'Investment')}</h3>
-  <div class="vn"><span>Now <b>${fm(val,x.cur)}</b></span><span>Put in ${fm(+x.amt||0,x.cur)}</span><span class="${gg>=0?'gain':'loss'}">${gg>=0?'+':'−'}${fm(Math.abs(gg),x.cur)}${+x.amt?` (${pc>=0?'+':''}${pc.toFixed(1)}%)`:''}</span></div>
-  <div class="vt">${x.rate?esc(String(x.rate))+'% a year · ':''}${x.mat?(dl>0?`Matures ${esc(dLabel(x.mat))}, in ${dl} day${dl===1?'':'s'}`:dl===0?'Matures today':`Matured ${esc(dLabel(x.mat))}`):'No maturity date'}</div>
-  <div class="btns"><button class="btn" data-vval="${esc(x.id)}">Update value</button><button class="btn" data-vedit="${esc(x.id)}">Edit</button></div></article>`}).join('')
-  :'<p class="iempty">No investments yet. Tap <b>Add investment</b> for a T-bill, fixed deposit, shares or anything you have put money into.</p>'}
-function investDialog(x){const ed=!!x;x=x||{name:'',type:'Treasury bill',where:'',cur:'GHS',amt:null,value:null,start:today(),mat:'',rate:null,notes:''};
+ $('vlist').innerHTML=sorted.length?sorted.map(x=>{const val=valOf(x),gg=val-(+x.amt||0),pc=+x.amt?gg/x.amt*100:0,dl=x.mat?Math.round((new Date(x.mat+'T00:00')-new Date(today()+'T00:00'))/864e5):null;
+  const live=x.sym?`<div class="vt"><b>${esc(x.code||x.sym)}</b> · ${esc(x.exch||'')}${+x.qty?` · ${esc(String(+x.qty))} share${+x.qty===1?'':'s'}`:''}${x.px!=null?` · ${fm(x.px,x.pxCur||x.cur)} a share${x.pxChg!=null?` <span class="${x.pxChg>=0?'gain':'loss'}">${x.pxChg>=0?'+':''}${(+x.pxChg).toFixed(2)}% today</span>`:''}`:' · price not loaded yet'}</div>`:'';
+  return `<article class="vc"${x.closed?' style="opacity:.6"':''}><div class="vt">${esc(x.type||'Investment')}${x.where?' · '+esc(x.where):''}${x.closed?' · Closed':''}</div><h3>${esc(x.name||'Investment')}</h3>${live}
+  <div class="vn"><span>Now <b>${fm(val,x.cur)}</b></span><span>Put in ${fm(+x.amt||0,x.cur)}</span><span class="${gg>=0?'gain':'loss'}">${gg>=0?'+':'−'}${fm(Math.abs(gg),x.cur)}${+x.amt?` (${pc>=0?'+':''}${pc.toFixed(1)}%)`:''}</span>${x.cur!=='GHS'&&KNOWN.includes(x.cur)?`<span class="vt">≈ ${gh(toG(val,x.cur))}</span>`:''}</div>
+  ${x.sym?'':`<div class="vt">${x.rate?esc(String(x.rate))+'% a year · ':''}${x.mat?(dl>0?`Matures ${esc(dLabel(x.mat))}, in ${dl} day${dl===1?'':'s'}`:dl===0?'Matures today':`Matured ${esc(dLabel(x.mat))}`):'No maturity date'}</div>`}
+  <div class="btns">${x.sym?'':`<button class="btn" data-vval="${esc(x.id)}">Update value</button>`}<button class="btn" data-vedit="${esc(x.id)}">Edit</button></div></article>`}).join('')
+  :'<p class="iempty">No investments yet. Tap <b>Add investment</b>. For shares, search the company and the price updates by itself.</p>'}
+function investDialog(x){const ed=!!x;x=x||{name:'',type:'Stocks',where:'',cur:'GHS',amt:null,value:null,start:today(),mat:'',rate:null,notes:''};let pick=x.sym?{key:x.sym,code:x.code,name:x.pxName||x.name,exch:x.exch}:null,tq;
+ const curOpt=c=>`<option value="GHS"${c==='GHS'?' selected':''}>GH¢ cedis</option><option value="USD"${c==='USD'?' selected':''}>US dollars</option><option value="NGN"${c==='NGN'?' selected':''}>Naira</option>`;
  dialog(`<h2>${ed?'Edit investment':'Add investment'}</h2>
- <label class="fl">Name<input id="vn" value="${esc(x.name)}" placeholder="For example: 91-day T-bill"></label>
  <label class="fl">Type<select id="vty">${VT.map(t=>`<option${x.type===t?' selected':''}>${t}</option>`).join('')}</select></label>
- <label class="fl">Where it is held (optional)<input id="vw" value="${esc(x.where||'')}" placeholder="For example: CalBank, Databank"></label>
- <label class="fl">Currency<select id="vc"><option value="GHS"${x.cur==='GHS'?' selected':''}>GH¢ cedis</option><option value="USD"${x.cur==='USD'?' selected':''}>US dollars</option></select></label>
- <label class="fl">Amount put in<input id="va" inputmode="decimal" value="${esc(v(x.amt))}"></label>
- <label class="fl">Value now (leave empty if the same)<input id="vv" inputmode="decimal" value="${esc(v(x.value))}"></label>
+ <div id="vStock"><label class="fl">Search the company<input id="vq" placeholder="For example: Dangote, Nvidia, MTN Ghana" autocomplete="off"></label>
+  <div class="vres" id="vres"></div><p class="note" id="vsel" style="margin:0 0 10px"></p>
+  <label class="fl">Number of shares<input id="vqty" inputmode="decimal" value="${esc(v(x.qty))}"></label></div>
+ <label class="fl">Name<input id="vn" value="${esc(x.name)}" placeholder="For example: 91-day T-bill"></label>
+ <label class="fl">Where it is held (optional)<input id="vw" value="${esc(x.where||'')}" placeholder="For example: CalBank, Bamboo, Meristem"></label>
+ <label class="fl">Currency<select id="vc">${curOpt(x.cur)}</select></label>
+ <label class="fl">Total amount you paid<input id="va" inputmode="decimal" value="${esc(v(x.amt))}"></label>
+ <div id="vManual"><label class="fl">Value now (leave empty if the same)<input id="vv" inputmode="decimal" value="${esc(v(x.value))}"></label>
  <label class="fl">Interest rate % a year (optional)<input id="vr" inputmode="decimal" value="${esc(v(x.rate))}"></label>
- <label class="fl">Start date<input id="vs" type="date" value="${esc(x.start||'')}"></label>
- <label class="fl">Maturity date (optional, you get a reminder)<input id="vm" type="date" value="${esc(x.mat||'')}"></label>
+ <label class="fl">Maturity date (optional, you get a reminder)<input id="vm" type="date" value="${esc(x.mat||'')}"></label></div>
+ <label class="fl">Date bought<input id="vs" type="date" value="${esc(x.start||'')}"></label>
  ${ed?`<label class="opt"><input type="checkbox" id="vcl"${x.closed?' checked':''}> Closed (cashed out or sold)</label>`:''}
  <div class="btns">${ed?'<button class="btn dz" id="vdel">Delete</button>':''}<button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>${ed?'Save':'Add'}</button></div>`,()=>{
-  const o={name:$('vn').value.trim()||'Investment',type:$('vty').value,where:$('vw').value.trim(),cur:$('vc').value,amt:num($('va').value),value:num($('vv').value),rate:num($('vr').value),start:$('vs').value,mat:$('vm').value};
-  if(ed){o.closed=$('vcl').checked;Object.assign(x,o)}else S.invest.push({id:uid(),...o,closed:false});renderInvest();save();toast(ed?'Saved':'Investment added')},ed?'Save':'Add');
- if(ed)$('vdel').onclick=()=>{snap();S.invest=S.invest.filter(y=>y!==x);close();renderInvest();save();toast(`Deleted ${x.name}`,true)}}
+  const isStock=$('vty').value==='Stocks'&&pick;
+  const o={name:$('vn').value.trim()||(pick&&pick.name)||'Investment',type:$('vty').value,where:$('vw').value.trim(),cur:$('vc').value,amt:num($('va').value),start:$('vs').value,
+   value:isStock?null:num($('vv').value),rate:isStock?null:num($('vr').value),mat:isStock?'':$('vm').value,
+   sym:isStock?pick.key:null,code:isStock?pick.code:null,exch:isStock?pick.exch:null,qty:isStock?num($('vqty').value):null};
+  if(isStock&&pick.px!=null){o.px=pick.px;o.pxCur=pick.cur;o.pxChg=pick.change;o.pxAt=Date.now();o.pxName=pick.name}
+  if(ed){o.closed=$('vcl').checked;Object.assign(x,o)}else S.invest.push({id:uid(),...o,closed:false});renderInvest();renderCash();save();toast(ed?'Saved':'Investment added');if(isStock)refreshQuotes()},ed?'Save':'Add');
+ const showType=()=>{const st=$('vty').value==='Stocks';$('vStock').hidden=!st;$('vManual').hidden=st};showType();$('vty').onchange=showType;
+ const showPick=()=>{$('vsel').innerHTML=pick?`Chosen: <b>${esc(pick.name)}</b> (${esc(pick.code)}) · ${esc(pick.exch||'')}${pick.px!=null?` · ${fm(pick.px,pick.cur)} a share`:''}`:'Search, then tap the right company.'};showPick();
+ $('vq').oninput=e=>{clearTimeout(tq);const q=e.target.value.trim();if(q.length<2){$('vres').innerHTML='';return}$('vres').innerHTML='<p class="note">Searching…</p>';
+  tq=setTimeout(async()=>{try{const j=await fetch(WK+'/search?q='+encodeURIComponent(q)).then(r=>r.json());const R=j.results||[];
+   $('vres').innerHTML=R.length?R.map((r,i)=>`<button type="button" class="vr" data-ri="${i}"><b>${esc(r.name)}</b><span>${esc(r.code)} · ${esc(r.exch)}</span></button>`).join(''):'<p class="note">No companies found. Try a shorter name or the ticker.</p>';
+   $('vres').querySelectorAll('[data-ri]').forEach(b=>b.onclick=async()=>{pick={...R[+b.dataset.ri]};$('vres').innerHTML='';showPick();if(!$('vn').value.trim())$('vn').value=pick.name;
+    try{const qj=await fetch(WK+'/quote?s='+encodeURIComponent(pick.key)).then(r=>r.json()),qq=(qj.quotes||{})[pick.key];if(qq){pick.px=qq.price;pick.cur=qq.cur;pick.change=qq.change;if(KNOWN.includes(qq.cur))$('vc').value=qq.cur;showPick()}else $('vsel').innerHTML+=' · price not available right now'}catch(err){}})}
+   catch(err){$('vres').innerHTML='<p class="note">Could not search right now.</p>'}},400)};
+ if(ed)$('vdel').onclick=()=>{snap();S.invest=S.invest.filter(y=>y!==x);close();renderInvest();renderCash();save();toast(`Deleted ${x.name}`,true)}}
 $('vNew').onclick=()=>investDialog();
+$('vRef').onclick=()=>refreshQuotes(true);
+setInterval(()=>{if(document.body.dataset.tab==='invest'&&!document.hidden)refreshQuotes()},300000);
 $('vlist').addEventListener('click',e=>{const a=e.target.closest('[data-vedit]'),b=e.target.closest('[data-vval]');
  if(a)investDialog(S.invest.find(x=>x.id===a.dataset.vedit));
  if(b){const x=S.invest.find(y=>y.id===b.dataset.vval);dialog(`<h2>Value of ${esc(x.name)} today</h2><label class="fl">Value now<input id="vv2" inputmode="decimal" value="${esc(v(x.value??x.amt))}"></label><div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Save</button></div>`,()=>{x.value=num($('vv2').value);x.valAt=today();renderInvest();save();toast('Value updated')},'Save');setTimeout(()=>{const i=$('vv2');i&&i.select()},50)}});
@@ -872,7 +904,7 @@ OE.addEventListener('click',e=>{const b=e.target.closest('[data-oact]');if(!b)re
  if(a==='del')dialog(`<h2>Delete this?</h2><p>${esc(x.who||'This entry')} and its payment history will be removed. You can undo straight after.</p><div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Delete</button></div>`,()=>{snap();dropOw(x);curOw=null;renderOwed();save();toast('Deleted',true)},'Delete')});
 trendRO=new ResizeObserver(()=>drawTrend());trendRO.observe($('trend'));
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>setTab(t.dataset.tab));
-function setTab(k){document.body.dataset.tab=k;if((k==='owe'||k==='iowe')&&typeof setOM==='function')setOM(k);document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-current',String(t.dataset.tab===k)));try{localStorage.setItem('bw-tab',k)}catch(e){}window.scrollTo(0,0)}
+function setTab(k){document.body.dataset.tab=k;if(k==='invest'&&typeof refreshQuotes==='function')setTimeout(()=>refreshQuotes(),300);if((k==='owe'||k==='iowe')&&typeof setOM==='function')setOM(k);document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-current',String(t.dataset.tab===k)));try{localStorage.setItem('bw-tab',k)}catch(e){}window.scrollTo(0,0)}
 try{const t=localStorage.getItem('bw-tab');setTab(['inv','owe','iowe','goal','cash','invest'].includes(t)?t:'budget')}catch(e){setTab('budget')}
 
 let blocked=false;
