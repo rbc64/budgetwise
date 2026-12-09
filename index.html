@@ -179,6 +179,10 @@ th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--mut
       <div class="row2"><label class="opt" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="remOn" style="width:20px;height:20px;accent-color:var(--teal)"> Send me reminders</label>
       <label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)">Remind me<select id="remDays"><option value="0">on the day</option><option value="1">1 day before</option><option value="2">2 days before</option><option value="3">3 days before</option><option value="5">5 days before</option><option value="7">a week before</option></select></label></div>
       <div class="btns"><button class="btn" id="remTest">Send a test reminder</button></div><p class="note" id="remSt"></p></div>
+    <div class="remcard"><h3>App lock</h3><p style="margin:0">Ask for a 4-digit PIN when Budget Wise opens, and again after 2 minutes away.</p>
+      <div class="btns" style="margin-top:10px"><button class="btn" id="pinSet">Set a PIN</button><button class="btn" id="pinOff" hidden>Turn off</button></div>
+      <label class="opt" id="bioRow" hidden style="display:flex;gap:10px;align-items:center;min-height:44px;margin-top:6px"><input type="checkbox" id="bioOn" style="width:20px;height:20px;accent-color:var(--teal)"> Unlock with fingerprint or face</label>
+      <p class="note" id="pinSt"></p></div>
     <p class="note" id="tgid"></p>
   </div>
   <div>
@@ -328,6 +332,18 @@ body:not([data-tab=budget]) .fab{display:none}
 .toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,140%);background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;transition:transform .25s;z-index:30;max-width:calc(100vw - 32px)}
 .toast{visibility:hidden}.toast.show{transform:translate(-50%,0);visibility:visible}.toast button{height:40px;border:0;border-radius:8px;padding:0 14px;background:var(--teal);color:var(--on);font-weight:600}
 </style>
+<style>
+.lock{position:fixed;inset:0;z-index:60;background:var(--bg);display:grid;place-items:center;padding:24px}
+.lock[hidden]{display:none}.lbox{width:100%;max-width:320px;display:grid;gap:16px;justify-items:center;text-align:center}
+.lbox h2{font-size:30px}.lbox p{margin:0;color:var(--mut)}.dots{display:flex;gap:16px;height:20px}
+.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink)}.dots i.on{background:var(--ink)}
+.dots.bad{animation:shake .35s}@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:14px}.pad button{height:72px;border-radius:50%;border:1px solid var(--rule);background:var(--panel);font-size:26px;font-weight:600;color:var(--ink)}
+.pad button:active{background:var(--rule)}.pad .ghost{border:0;background:none;font-size:15px}
+body.locked{overflow:hidden}
+</style>
+<div class="lock" id="lock" hidden role="dialog" aria-modal="true" aria-label="Budget Wise is locked"><div class="lbox"><h2>Budget Wise</h2><p id="lMsg">Enter your PIN</p><div class="dots" id="lDots"><i></i><i></i><i></i><i></i></div>
+ <div class="pad" id="lPad"><button>1</button><button>2</button><button>3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button><button>9</button><button class="ghost" id="lBio" aria-label="Use fingerprint">Fingerprint</button><button>0</button><button class="ghost" id="lDel" aria-label="Delete">Delete</button></div><button class="lnk" id="lForgot">Forgot PIN?</button></div></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="dlg" id="dlg"></div></div>
 <div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="tUndo">Undo</button></div>
 
@@ -450,7 +466,7 @@ function renderHist(){const h=S.history||[];
   return `<tr><td>${esc(mLabel(r.month))}</td><td>${gh(r.bud)}</td><td>${gh(r.act)}</td><td class="${d<0?'over':'under'}">${gh(d)}</td><td>${gh(r.recv)}</td><td>${esc(Number(r.rate).toFixed(2))}</td><td><button class="del" data-hdel="${ix}" aria-label="Remove month">×</button></td></tr>`}).join('')}</tbody></table>`
   :'<p>Months you close appear here with their totals.</p>'}
 
-function renderAll(){$('month').value=S.month;$('rate').value=S.rate;$('fee').value=S.fee||'';$('income').value=S.income||'';renderLedger();summary();renderHist();renderInv();renderOwed();renderGoals();renderCash();renderInvest();if(typeof renderRem==='function')renderRem()}
+function renderAll(){$('month').value=S.month;$('rate').value=S.rate;$('fee').value=S.fee||'';$('income').value=S.income||'';renderLedger();summary();renderHist();renderInv();renderOwed();renderGoals();renderCash();renderInvest();if(typeof renderRem==='function')renderRem();if(typeof renderPin==='function'){renderPin();if(hasPin()&&!unlocked)showLock()}}
 const refreshAll=()=>{document.querySelectorAll('.row').forEach(r=>refreshRow(r,find(r.dataset.id)));summary()};
 
 const L=$('ledger');
@@ -638,8 +654,49 @@ function openPdf(x){const b=S.inv.biz,lines=x.lines.filter(l=>(l.d||'').trim()||
 
 
 
+
+// ---------- App lock (PIN, optional biometrics). It hides the screen; it does not encrypt data. ----------
+let unlocked=false,hiddenAt=0,pinIn='',tries=0,waitUntil=0;
+const BM=TG&&TG.isVersionAtLeast&&TG.isVersionAtLeast('7.2')&&TG.BiometricManager?TG.BiometricManager:null;let bioReady=false;
+if(BM){try{BM.init(()=>{bioReady=true;renderPin()})}catch(e){}}
+const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const hasPin=()=>!!(S.lock&&S.lock.h);
+function dots(){[...$('lDots').children].forEach((d,i)=>d.classList.toggle('on',i<pinIn.length))}
+function showLock(){if(!hasPin()||unlocked)return;document.body.classList.add('locked');$('lock').hidden=false;pinIn='';dots();$('lMsg').textContent='Enter your PIN';
+ $('lBio').style.visibility=S.lock.bio&&BM&&bioReady&&BM.isBiometricAvailable?'visible':'hidden';try{close()}catch(e){}if(S.lock.bio)setTimeout(tryBio,300)}
+function hideLock(){unlocked=true;document.body.classList.remove('locked');$('lock').hidden=true;tries=0}
+async function pinKey(k){if(Date.now()<waitUntil){$('lMsg').textContent=`Too many tries. Wait ${Math.ceil((waitUntil-Date.now())/1000)} seconds.`;return}
+ if(k==='del'){pinIn=pinIn.slice(0,-1);dots();return}if(pinIn.length>=4)return;pinIn+=k;dots();try{TG&&TG.HapticFeedback.impactOccurred('light')}catch(e){}
+ if(pinIn.length===4){const ok=await sha(S.lock.salt+pinIn)===S.lock.h;if(ok){hideLock();return}
+  tries++;pinIn='';$('lDots').classList.remove('bad');void $('lDots').offsetWidth;$('lDots').classList.add('bad');setTimeout(dots,350);try{TG&&TG.HapticFeedback.notificationOccurred('error')}catch(e){}
+  if(tries>=5){waitUntil=Date.now()+30000;tries=0;$('lMsg').textContent='Too many tries. Wait 30 seconds.'}else $('lMsg').textContent='Wrong PIN. Try again.'}}
+$('lPad').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='lDel')pinKey('del');else if(b.id==='lBio')tryBio();else pinKey(b.textContent.trim())});
+document.addEventListener('keydown',e=>{if($('lock').hidden)return;if(/^[0-9]$/.test(e.key))pinKey(e.key);if(e.key==='Backspace')pinKey('del')});
+function tryBio(){if(!(BM&&bioReady&&BM.isBiometricAvailable&&BM.isAccessGranted))return;try{BM.authenticate({reason:'Unlock Budget Wise'},ok=>{if(ok)hideLock()})}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hasPin()&&hiddenAt&&Date.now()-hiddenAt>120000){unlocked=false;showLock()}});
+function askPin(title,cb){dialog(`<h2>${title}</h2><label class="fl">PIN<input id="p1" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+ <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>OK</button></div>`,()=>cb($('p1').value),'OK');setTimeout(()=>{const i=$('p1');i&&i.focus()},50)}
+function newPin(){dialog(`<h2>Choose a 4-digit PIN</h2><p>You will need it each time you open Budget Wise. If you forget it, you can get a reset code in your Budget Wise chat.</p>
+ <label class="fl">New PIN<input id="n1" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label><label class="fl">Type it again<input id="n2" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+ <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Save PIN</button></div>`,async()=>{const a=$('n1').value,b=$('n2').value;
+  if(!/^\d{4}$/.test(a)){toast('The PIN must be 4 digits');return}if(a!==b){toast('The two PINs do not match');return}
+  const salt=uid()+uid();S.lock={h:await sha(salt+a),salt,bio:!!(S.lock&&S.lock.bio)};unlocked=true;save();renderPin();toast('PIN set. Budget Wise is now locked when you open it.')},'Save PIN');setTimeout(()=>{const i=$('n1');i&&i.focus()},50)}
+const checkPin=async v=>hasPin()&&await sha(S.lock.salt+v)===S.lock.h;
+$('pinSet').onclick=()=>hasPin()?askPin('Enter your current PIN',async v=>{if(await checkPin(v))newPin();else toast('Wrong PIN')}):newPin();
+$('pinOff').onclick=()=>askPin('Enter your PIN to turn the lock off',async v=>{if(await checkPin(v)){S.lock=null;save();renderPin();toast('App lock is off')}else toast('Wrong PIN')});
+$('bioOn').onchange=e=>{if(!hasPin())return;if(e.target.checked&&BM&&!BM.isAccessGranted){try{BM.requestAccess({reason:'Unlock Budget Wise with your fingerprint or face'},g=>{S.lock.bio=!!g;save();renderPin();if(!g)toast('Fingerprint was not allowed')})}catch(er){}return}S.lock.bio=e.target.checked;save()};
+function renderPin(){const on=hasPin();$('pinSet').textContent=on?'Change PIN':'Set a PIN';$('pinOff').hidden=!on;
+ $('bioRow').hidden=!(on&&BM&&bioReady&&BM.isBiometricAvailable);$('bioOn').checked=!!(on&&S.lock.bio);
+ $('pinSt').textContent=on?'Lock is on.':(TG?'':'The lock works best inside Telegram.')}
+$('lForgot').onclick=async()=>{if(!INIT()){toast('Open Budget Wise in Telegram to reset your PIN');return}
+ try{const r=await fetch(WK+'/pin/code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({init:INIT()})});if(!r.ok)throw 0}catch(e){toast('Could not send a code right now');return}
+ $('lock').style.zIndex='10';dialog(`<h2>Reset your PIN</h2><p>We sent a 6-digit code to your Budget Wise chat in Telegram. Type it here.</p><label class="fl">Code<input id="rc6" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+ <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Reset PIN</button></div>`,async()=>{
+  try{const r=await fetch(WK+'/pin/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({init:INIT(),code:$('rc6').value})}),j=await r.json().catch(()=>({}));
+   if(r.ok){S.lock=null;save();hideLock();$('lock').style.zIndex='';renderPin();newPin()}else{$('lock').style.zIndex='';toast(j.error||'That code is not right')}}catch(e){$('lock').style.zIndex='';toast('Could not check the code')}},'Reset PIN');
+ const back=()=>{if(!unlocked)$('lock').style.zIndex=''};M.addEventListener('click',back,{once:true})};
 // ---------- App updates: check for a newer published version, reload without closing Telegram ----------
-const APPV='2026-12-09.11';
+const APPV='2026-12-09.12';
 async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
 function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);

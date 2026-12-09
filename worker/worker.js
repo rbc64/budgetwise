@@ -172,6 +172,26 @@ export default {
         return json({ file_id: sizes[sizes.length - 1].file_id, msg: r.result.message_id });
       }
 
+      if (req.method === 'POST' && (url.pathname === '/pin/code' || url.pathname === '/pin/check')) {
+        // Forgot PIN: send a one-time 6-digit code to the user's own Budget Wise chat, valid 10 minutes.
+        const body = await req.json();
+        const u = await verify(body.init, env.BOT_TOKEN);
+        if (!u) return json({ error: 'not signed in' }, 401);
+        const k = 'pc:' + u.id, sha = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+        if (url.pathname === '/pin/code') {
+          const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+          await env.BW.put(k, JSON.stringify({ h: await sha(code + u.id), tries: 0 }), { expirationTtl: 600 });
+          const r = await tg(env, 'sendMessage', { chat_id: u.id, text: `Your Budget Wise PIN reset code is ${code}\n\nIt works for 10 minutes. If you did not ask for it, someone may have your phone open: ignore this message.` });
+          return json(r.ok ? { ok: true } : { error: r.description }, r.ok ? 200 : 502);
+        }
+        const rec = JSON.parse((await env.BW.get(k)) || 'null');
+        if (!rec) return json({ error: 'The code has expired. Ask for a new one.' }, 400);
+        if (rec.tries >= 5) { await env.BW.delete(k); return json({ error: 'Too many tries. Ask for a new code.' }, 429); }
+        if (rec.h !== await sha(String(body.code || '').trim() + u.id)) { rec.tries++; await env.BW.put(k, JSON.stringify(rec), { expirationTtl: 600 }); return json({ error: 'That code is not right.' }, 400); }
+        await env.BW.delete(k);
+        return json({ ok: true });
+      }
+
       if (req.method === 'POST' && (url.pathname === '/sync' || url.pathname === '/test')) {
         const body = await req.json();
         const u = await verify(body.init, env.BOT_TOKEN);
