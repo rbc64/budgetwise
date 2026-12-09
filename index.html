@@ -633,7 +633,7 @@ function openPdf(x){const b=S.inv.biz,lines=x.lines.filter(l=>(l.d||'').trim()||
 
 
 // ---------- App updates: check for a newer published version, reload without closing Telegram ----------
-const APPV='2026-12-09.7';
+const APPV='2026-12-09.8';
 async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
 function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);
@@ -713,7 +713,11 @@ $('cpInvChk').onchange=e=>{S.cpInv=e.target.checked;renderCash();save()};
 // ---------- Investments ----------
 const VT=['Stocks','Treasury bill','Fixed deposit','Mutual fund','Crypto','Bond','Business stake','Other'];
 const KNOWN=['GHS','USD','NGN'];
-const valOf=x=>x.sym&&+x.qty&&x.px!=null?(+x.qty)*x.px:(+x.value||+x.amt||0);
+const dBetween=(a,b)=>{const n=Math.round((new Date(b+'T00:00')-new Date(a+'T00:00'))/864e5);return isFinite(n)?n:0};
+// Interest-bearing (T-bills, fixed deposits): simple interest a year on the amount paid, from the start date, stopping at maturity.
+const accrues=x=>!x.sym&&+x.rate>0&&+x.amt>0&&x.start&&x.value==null;
+const accrued=(x,on)=>{let d=Math.max(0,dBetween(x.start,on));if(x.mat)d=Math.min(d,Math.max(0,dBetween(x.start,x.mat)));return +x.amt*(1+(+x.rate/100)*d/365)};
+const valOf=x=>x.sym&&+x.qty&&x.px!=null?(+x.qty)*x.px:accrues(x)?accrued(x,today()):(+x.value||+x.amt||0);
 let qAt=null,qBusy=false;
 async function refreshQuotes(manual){const L=(S.invest||[]).filter(x=>x.sym&&!x.closed);if(!L.length||qBusy){if(manual)toast('No listed stocks to refresh');return}
  qBusy=true;$('vRefSt').textContent='Getting prices…';
@@ -728,8 +732,9 @@ function renderInvest(){const L=S.invest||[];let now=0,put=0,skip=0;for(const x 
   const live=x.sym?`<div class="vt"><b>${esc(x.code||x.sym)}</b> · ${esc(x.exch||'')}${+x.qty?` · ${esc(String(+x.qty))} share${+x.qty===1?'':'s'}`:''}${x.px!=null?` · ${fm(x.px,x.pxCur||x.cur)} a share${x.pxChg!=null?` <span class="${x.pxChg>=0?'gain':'loss'}">${x.pxChg>=0?'+':''}${(+x.pxChg).toFixed(2)}% today</span>`:''}`:' · price not loaded yet'}</div>`:'';
   return `<article class="vc"${x.closed?' style="opacity:.6"':''}><div class="vt">${esc(x.type||'Investment')}${x.where?' · '+esc(x.where):''}${x.closed?' · Closed':''}</div><h3>${esc(x.name||'Investment')}</h3>${live}
   <div class="vn"><span>Now <b>${fm(val,x.cur)}</b></span><span>Put in ${fm(+x.amt||0,x.cur)}</span><span class="${gg>=0?'gain':'loss'}">${gg>=0?'+':'−'}${fm(Math.abs(gg),x.cur)}${+x.amt?` (${pc>=0?'+':''}${pc.toFixed(1)}%)`:''}</span>${x.cur!=='GHS'&&KNOWN.includes(x.cur)?`<span class="vt">≈ ${gh(toG(val,x.cur))}</span>`:''}</div>
+  ${accrues(x)?`<div class="vt">Worked out from ${esc(String(+x.rate))}% a year${x.mat?` · <b>${fm(accrued(x,x.mat),x.cur)}</b> at maturity (${fm(accrued(x,x.mat)-(+x.amt),x.cur)} interest)`:''}</div>`:''}
   ${x.sym?'':`<div class="vt">${x.rate?esc(String(x.rate))+'% a year · ':''}${x.mat?(dl>0?`Matures ${esc(dLabel(x.mat))}, in ${dl} day${dl===1?'':'s'}`:dl===0?'Matures today':`Matured ${esc(dLabel(x.mat))}`):'No maturity date'}</div>`}
-  <div class="btns">${x.sym?'':`<button class="btn" data-vval="${esc(x.id)}">Update value</button>`}<button class="btn" data-vedit="${esc(x.id)}">Edit</button></div></article>`}).join('')
+  <div class="btns">${x.sym||accrues(x)?'':`<button class="btn" data-vval="${esc(x.id)}">Update value</button>`}<button class="btn" data-vedit="${esc(x.id)}">Edit</button></div></article>`}).join('')
   :'<p class="iempty">No investments yet. Tap <b>Add investment</b>. For shares, search the company and the price updates by itself.</p>'}
 function investDialog(x){const ed=!!x;x=x||{name:'',type:'Stocks',where:'',cur:'GHS',amt:null,value:null,start:today(),mat:'',rate:null,notes:''};let pick=x.sym?{key:x.sym,code:x.code,name:x.pxName||x.name,exch:x.exch}:null,tq;
  const curOpt=c=>`<option value="GHS"${c==='GHS'?' selected':''}>GH¢ cedis</option><option value="USD"${c==='USD'?' selected':''}>US dollars</option><option value="NGN"${c==='NGN'?' selected':''}>Naira</option>`;
@@ -742,8 +747,9 @@ function investDialog(x){const ed=!!x;x=x||{name:'',type:'Stocks',where:'',cur:'
  <label class="fl">Where it is held (optional)<input id="vw" value="${esc(x.where||'')}" placeholder="For example: CalBank, Bamboo, Meristem"></label>
  <label class="fl">Currency<select id="vc">${curOpt(x.cur)}</select></label>
  <label class="fl">Total amount you paid<input id="va" inputmode="decimal" value="${esc(v(x.amt))}"></label>
- <div id="vManual"><label class="fl">Value now (leave empty if the same)<input id="vv" inputmode="decimal" value="${esc(v(x.value))}"></label>
- <label class="fl">Interest rate % a year (optional)<input id="vr" inputmode="decimal" value="${esc(v(x.rate))}"></label>
+ <div id="vManual"><label class="fl">Interest rate % a year (optional)<input id="vr" inputmode="decimal" value="${esc(v(x.rate))}"></label>
+ <p class="note" style="margin:-6px 0 10px">With a rate and the date bought, the value works itself out every day. Leave <b>Value now</b> empty for that.</p>
+ <label class="fl">Value now (only if you want to set it yourself)<input id="vv" inputmode="decimal" value="${esc(v(x.value))}"></label>
  <label class="fl">Maturity date (optional, you get a reminder)<input id="vm" type="date" value="${esc(x.mat||'')}"></label></div>
  <label class="fl">Date bought<input id="vs" type="date" value="${esc(x.start||'')}"></label>
  ${ed?`<label class="opt"><input type="checkbox" id="vcl"${x.closed?' checked':''}> Closed (cashed out or sold)</label>`:''}
