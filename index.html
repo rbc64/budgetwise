@@ -580,7 +580,7 @@ function renderEd(){const x=getInv(),[lb,k]=stat(x),F=(key,label,extra='')=>`<la
  <div class="egrid" style="margin-top:18px">${F('del','Delivery fee',' inputmode="decimal" placeholder="0"')}${F('disc','Discount',' inputmode="decimal" placeholder="0"')}${F('tax','Tax or levy %',' inputmode="decimal" placeholder="0"')}</div>
  <label class="f wide">Note on the invoice<textarea data-k="notes">${esc(x.notes||'')}</textarea></label>
  <div class="tots" id="tots"></div>
- <div class="btns ebtns"><button class="btn pri" data-act="pdf">Open as PDF</button><button class="btn" data-act="paid">${x.status==='paid'?'Mark unpaid':'Mark paid'}</button>${x.status==='draft'?'<button class="btn" data-act="sent">Mark sent</button>':''}<button class="btn" data-act="rc">${(x.rc||[]).length?`Photos (${x.rc.length})`:'Add photo'}</button><button class="btn" data-act="dup">Duplicate</button><button class="btn dz" data-act="del">Delete</button></div>`;
+ <div class="btns ebtns"><button class="btn pri" data-act="pdf">Open as PDF</button><button class="btn" data-act="paid">${x.status==='paid'?'Mark unpaid':'Mark paid'}</button>${x.status==='draft'?'<button class="btn" data-act="sent">Mark sent</button>':x.status==='sent'?'<button class="btn" data-act="draft">Back to draft</button>':''}<button class="btn" data-act="rc">${(x.rc||[]).length?`Photos (${x.rc.length})`:'Add photo'}</button><button class="btn" data-act="dup">Duplicate</button><button class="btn dz" data-act="del">Delete</button></div>`;
  refreshTots()}
 function refreshTots(){const x=getInv();if(!x)return;const t=invTot(x),c=x.cur;
  document.querySelectorAll('#lines .ln').forEach(r=>{const l=x.lines[+r.dataset.li];r.querySelector('.la').textContent=fm((+l.q||0)*(+l.p||0),c)});
@@ -602,6 +602,7 @@ ED.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)ret
  if(a==='addline'){x.lines.push({d:'',q:1,p:null});renderEd();save();const r=ED.querySelectorAll('.ln [data-lk=d]');r[r.length-1].focus();return}
  if(a==='rmline'){x.lines.splice(+b.closest('.ln').dataset.li,1);if(!x.lines.length)x.lines.push({d:'',q:1,p:null});renderEd();save();return}
  if(a==='sent'){x.status='sent';renderEd();save();toast(`${x.no} marked sent`);return}
+ if(a==='draft'){x.status='draft';renderEd();save();toast(`${x.no} is a draft again. It no longer counts as owed to you.`);return}
  if(a==='dup'){newInv(x);toast('Copied into a new invoice');return}
  if(a==='del'){dialog(`<h2>Delete ${esc(x.no)}?</h2><p>You can undo straight after.</p><div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Delete</button></div>`,()=>{snap();S.inv.list=S.inv.list.filter(y=>y!==x);curInv=null;renderInv();save();toast(`Deleted ${x.no}`,true)},'Delete invoice');return}
  if(a==='paid'){markPaid(x);return}
@@ -628,7 +629,7 @@ function openPdf(x){const b=S.inv.biz,lines=x.lines.filter(l=>(l.d||'').trim()||
 
 
 // ---------- App updates: check for a newer published version, reload without closing Telegram ----------
-const APPV='2026-12-09.5';
+const APPV='2026-12-09.6';
 async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
 function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);
