@@ -48,7 +48,7 @@ let D=null;
 try{const h=location.hash.replace(/^#d=/,'');D=JSON.parse(decodeURIComponent(escape(atob(h.replace(/-/g,'+').replace(/_/g,'/')))))}catch(e){}
 if(!D||!D.i||!Array.isArray(D.i.lines)){$('out').innerHTML='<div class="err"><h2>No invoice here</h2><p>Open an invoice from Budget Wise in Telegram and tap Open as PDF.</p></div>';$('pdf').hidden=true;$('tip').hidden=true}
 else{
- const b=D.b||{},i=D.i,cur=i.cur==='USD'?'$':'GH¢ ',m=n=>(n<0?'−':'')+cur+f2(n);
+ const b=D.b||{},i=D.i,cur=({USD:'$',NGN:'₦',CAD:'C$'})[i.cur]||'GH¢ ',m=n=>(n<0?'−':'')+cur+f2(n);
  const sub=i.lines.reduce((a,l)=>a+(+l.q||0)*(+l.p||0),0),disc=+i.disc||0,del=+i.del||0,base=sub-disc+del,tax=base*(+i.tax||0)/100,total=base+tax;
  document.title=`${i.no||'Invoice'}${i.client?' · '+i.client:''}`;
  const ln=[b.phone,b.email,b.addr].filter(Boolean).map(x=>`<div>${esc(x)}</div>`).join('');

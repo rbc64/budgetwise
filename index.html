@@ -122,7 +122,7 @@ body[data-tab=iowe] .po .ikp>div:first-child{background:var(--c2)}body:not([data
 .in:focus-within{border-color:var(--teal)}
 .in i{font-style:normal;color:var(--mut);padding-left:10px;font-size:14px;white-space:nowrap}
 .in input{border:0;background:none;height:100%;width:100%;text-align:right;padding:0 10px;font-size:16px;outline:0}
-.cur{height:30px;margin-left:6px;padding:0 8px;border-radius:6px;border:1px solid var(--rule);background:var(--panel);font-size:13px;font-weight:600;white-space:nowrap}
+.cur{height:30px;margin-left:6px;padding:0 8px;border-radius:6px;border:1px solid var(--rule);background:var(--panel);font-size:13px;font-weight:600;white-space:nowrap}select.cur{-webkit-appearance:none;appearance:none;width:46px;flex:none;padding:0;text-align:center;text-align-last:center;color:inherit;font-family:inherit;cursor:pointer}
 .var{text-align:right;font-weight:600;font-size:14px;white-space:nowrap;align-self:center;padding-top:18px}
 .del{width:40px;height:44px;border:0;background:none;color:var(--mut);font-size:24px;border-radius:8px}.del:hover{color:var(--over);background:var(--panel)}
 .done .name{color:var(--teal)}
@@ -272,7 +272,7 @@ body:not([data-tab=budget]) .fab{display:none}
   <div class="cp-eq" id="cpEq"></div>
   <label class="opt" style="display:flex;gap:10px;align-items:center;min-height:44px;margin-top:8px;font-size:15px"><input type="checkbox" id="cpInvChk" style="width:20px;height:20px;accent-color:var(--c3)"> Count unpaid invoices as money owed to me</label>
   <h2 style="font-size:22px;margin:24px 0 6px">Where your cash is</h2>
-  <p class="note" style="margin:0 0 6px">Update these whenever you check your MoMo, bank or wallet. Dollar and naira balances are converted at today’s rate.</p>
+  <p class="note" style="margin:0 0 6px">Update these whenever you check your MoMo, bank or wallet. Balances in other currencies are converted at today’s rate.</p>
   <div id="accs"></div>
   <h2 style="font-size:22px;margin:28px 0 6px">How your money is split</h2><div id="mix"></div>
   <h2 style="font-size:22px;margin:28px 0 6px">Over time</h2><p class="note" id="wNote" style="margin:0 0 6px"></p><div class="fig" id="wChart"></div>
@@ -368,7 +368,7 @@ const LEGACY=[
 const STARTER=[
  {k:'sales',t:'Sales and income',d:'Invoice payments and other money coming in.',cur:'GHS',flow:'in'},
  {k:'bills',t:'Bills',d:'Rent, electricity, water, internet.',cur:'GHS',flow:'out'},
- {k:'subs',t:'Subscriptions',d:'Apps and services. Tap the currency to switch between $ and GH¢.',cur:'USD',flow:'out'},
+ {k:'subs',t:'Subscriptions',d:'Apps and services. Tap the currency to change it.',cur:'USD',flow:'out'},
  {k:'daily',t:'Everyday spending',d:'Food, transport, airtime.',cur:'GHS',flow:'out'},
  {k:'debt',t:'Debts paid off',d:'Repayments you make. Add the balance owed to see what is left.',cur:'GHS',flow:'out',owed:1},
  {k:'recv',t:'Money paid back to me',d:'Loans people repay you. Counts as money in, not spending.',cur:'GHS',flow:'in',owed:1}];
@@ -404,8 +404,15 @@ const num=s=>{s=String(s??'').replace(/[^0-9.\-]/g,'');if(!s||s==='-'||s==='.')r
 const f2=n=>Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const gh=n=>(n<0?'−':'')+'GH¢ '+f2(n), usd=n=>(n<0?'−':'')+'$'+f2(n);
 const v=n=>n==null?'':String(n);
-const toG=(a,cur)=>a==null?0:cur==='USD'?a*S.rate*(1+(S.fee||0)/100):cur==='NGN'?a*(S.ngnRate||0.0082):a;
-const ngn=n=>(n<0?'−':'')+'₦'+f2(n);
+const toG=(a,cur)=>a==null?0:cur==='USD'?a*S.rate*(1+(S.fee||0)/100):cur==='NGN'||cur==='CAD'?a*rOf(cur):a;
+const ngn=n=>(n<0?'−':'')+'₦'+f2(n), cad=n=>(n<0?'−':'')+'C$'+f2(n);
+// Cedis for one unit of a currency, before any card fee.
+const rOf=c=>c==='USD'?(S.rate||1):c==='NGN'?(S.ngnRate||0.0082):c==='CAD'?(S.cadRate||(S.rate||12)*.72):1;
+const CURS=[['GHS','GH¢ cedis','GH¢'],['USD','US dollars','$'],['NGN','₦ naira','₦'],['CAD','Canadian dollars','C$']];
+const curOpts=(c,short)=>CURS.map(([k,t,y])=>`<option value="${k}"${(c||'GHS')===k?' selected':''}>${short?y:t}</option>`).join('');
+const symOf=c=>(CURS.find(x=>x[0]===c)||CURS[0])[2];
+// Naira and Canadian dollar payments join the budget as cedis at the rate on the day they are recorded.
+const inB=(a,c)=>c==='NGN'||c==='CAD'?{cur:'GHS',amt:+toG(a,c).toFixed(2),tag:` (${fm(a,c)})`}:{cur:c,amt:+(+a).toFixed(2),tag:''};
 const find=id=>S.items.find(i=>i.id===id);
 const mLabel=m=>{const[y,mo]=m.split('-').map(Number);return y&&mo?new Date(y,mo-1,1).toLocaleString('en-US',{month:'long',year:'numeric'}):m};
 
@@ -425,8 +432,8 @@ function totals(){const t={ob:0,oa:0,ib:0,ia:0,n:0,paid:0,usdB:0,cat:{}};
   if(c.flow==='out'){t.ob+=b;t.oa+=a;t.n++;if(i.used)t.paid++;if(i.cur==='USD')t.usdB+=i.budget||0}else{t.ib+=b;t.ia+=a}}
  return t}
 
-function rowHTML(i,c){const sym=i.cur==='USD'?'$':'GH¢';
- const pre=`<button type="button" class="cur" data-f="cur" aria-label="Switch currency">${sym}</button>`;
+function rowHTML(i,c){const sym=symOf(i.cur);
+ const pre=`<select class="cur" data-cur aria-label="Currency">${curOpts(i.cur,1)}</select>`;
  return `<div class="row${i.used?' done':''}" data-id="${esc(i.id)}">
  <label class="chk"><input type="checkbox" data-f="used"${i.used?' checked':''}><span class="box"></span><span class="sr">Used: fill actual with budget</span></label>
  <div class="nm"><input class="name" data-f="name" value="${esc(i.name)}" aria-label="Item name"><div class="meta"></div><button type="button" class="lnk ps" data-f="pause">${i.paused?'Resume':'Pause'}</button>${c.flow==='out'?`<button type="button" class="lnk ps" data-f="due">${i.due?'Due on the '+ord(i.due):'Set due day'}</button>`:''}<button type="button" class="lnk ps" data-f="rc">${(i.rc||[]).length?`Receipt (${i.rc.length})`:'Add receipt'}</button></div>
@@ -438,8 +445,8 @@ function rowHTML(i,c){const sym=i.cur==='USD'?'$':'GH¢';
 
 function refreshRow(row,i){const c=catOf(i.cat),m=row.querySelector('.meta'),vr=row.querySelector('.var');row.classList.toggle('done',i.used);row.classList.toggle('paused',!!i.paused);
  if(i.paused){m.textContent='Paused: not counted until you resume it';vr.textContent='Paused';vr.className='var mut';return}
- const parts=[];if(i.cur==='USD'){parts.push('≈ '+gh(toG(i.budget,'USD'))+' budgeted');if(i.actual!=null)parts.push(gh(toG(i.actual,'USD'))+' actual')}
- if(c.owed&&i.owed!=null){const left=Math.max(0,i.owed-(i.actual||0));parts.push(left===0?'Cleared after this month':(i.cur==='USD'?usd(left):gh(left))+' left after this month')}
+ const parts=[];if(i.cur&&i.cur!=='GHS'){parts.push('≈ '+gh(toG(i.budget,i.cur))+' budgeted');if(i.actual!=null)parts.push(gh(toG(i.actual,i.cur))+' actual')}
+ if(c.owed&&i.owed!=null){const left=Math.max(0,i.owed-(i.actual||0));parts.push(left===0?'Cleared after this month':fm(left,i.cur)+' left after this month')}
  m.textContent=parts.join(' · ');
  if(i.actual==null){vr.textContent=c.flow==='in'?'Not yet received':'Not yet spent';vr.className='var mut';return}
  const d=toG(i.budget,i.cur)-toG(i.actual,i.cur);
@@ -499,8 +506,9 @@ L.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.f==='due'){dueDialog(i);return}
  if(b.dataset.f==='rc'){rcDialog(i,`${i.name} · ${mLabel(S.month)}`);return}
  if(b.dataset.f==='pause'){i.paused=!i.paused;if(i.paused){i.used=false;i.actual=null}renderLedger();summary();save();toast(i.paused?`${i.name} paused`:`${i.name} back on`);return}
- if(b.dataset.f==='del'){snap();S.items=S.items.filter(x=>x!==i);renderLedger();summary();save();toast(`Removed ${i.name}`,true)}
- if(b.dataset.f==='cur'){const r=i.cur==='USD'?1/S.rate:S.rate,k=x=>x==null?null:+(x*(r||1)).toFixed(2);i.cur=i.cur==='USD'?'GHS':'USD';i.budget=k(i.budget)??0;i.actual=k(i.actual);i.owed=k(i.owed);renderLedger();summary();save()}});
+ if(b.dataset.f==='del'){snap();S.items=S.items.filter(x=>x!==i);renderLedger();summary();save();toast(`Removed ${i.name}`,true)}});
+L.addEventListener('change',e=>{const el=e.target.closest('[data-cur]');if(!el)return;const i=find(el.closest('.row').dataset.id),q=rOf(i.cur)/rOf(el.value),k=x=>x==null?null:+(x*q).toFixed(2);
+ i.cur=el.value;i.budget=k(i.budget)??0;i.actual=k(i.actual);i.owed=k(i.owed);renderLedger();summary();save()});
 
 $('month').onchange=e=>{if(e.target.value){S.month=e.target.value;summary();save()}};
 $('rate').oninput=e=>{const n=num(e.target.value);if(n>0){S.rate=n;S.rateMode='manual';rateLine();refreshAll();save()}};
@@ -511,7 +519,7 @@ const SRC=[['https://open.er-api.com/v6/latest/USD',d=>d.rates&&d.rates.GHS,'Exc
 let liveFail=false,fetching=null,lastJ=null;
 function fetchRate(){return fetching||(fetching=(async()=>{for(const[u,pick,name]of SRC){try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),7000);
  const r=await fetch(u,{cache:'no-store',signal:ctl.signal});clearTimeout(tm);if(!r.ok)continue;const jj=await r.json();lastJ=jj;const v=Number(pick(jj));
- if(v>1&&v<1000){const j2=lastJ;const n=Number(ngnOf(j2));return{rate:+v.toFixed(4),src:name,at:Date.now(),ngn:n>100?v/n:null}}}catch(e){}}return null})().finally(()=>{fetching=null}))}
+ if(v>1&&v<1000){const j2=lastJ;const n=Number(ngnOf(j2));const c=Number(j2.rates?j2.rates.CAD:j2.usd&&j2.usd.cad);return{rate:+v.toFixed(4),src:name,at:Date.now(),ngn:n>100?v/n:null,cad:c>.5&&c<5?v/c:null}}}catch(e){}}return null})().finally(()=>{fetching=null}))}
 function rateLine(){const L=S.live,el=$('rline');el.textContent='';const t=document.createElement('span');
  const when=L?new Date(L.at).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
  if(S.rateMode==='manual'){t.textContent='Your own rate.'+(L?` Live rate is GH¢ ${L.rate.toFixed(2)} (${L.src}, ${when}).`:'');el.append(t);
@@ -520,7 +528,7 @@ function rateLine(){const L=S.live,el=$('rline');el.textContent='';const t=docum
   const b=document.createElement('button');b.textContent='Refresh';b.onclick=()=>applyLive(true);el.append(b)}
  if(liveFail&&S.rateMode==='manual'){const w=document.createElement('span');w.textContent='(live rate unavailable right now)';el.append(w)}}
 function applyLive(manualTap){rateLine();fetchRate().then(l=>{liveFail=!l;
- if(l){S.live=l;if(l.ngn)S.ngnRate=+l.ngn.toFixed(6);if(S.rateMode!=='manual'){S.rate=+l.rate.toFixed(2);$('rate').value=S.rate;refreshAll()}save()}
+ if(l){S.live=l;if(l.ngn)S.ngnRate=+l.ngn.toFixed(6);if(l.cad)S.cadRate=+l.cad.toFixed(4);if(S.rateMode!=='manual'){S.rate=+l.rate.toFixed(2);$('rate').value=S.rate}refreshAll();save()}
  else if(manualTap)toast('Could not reach the rate service. Check your connection.');
  rateLine()})}
 $('fee').oninput=e=>{S.fee=num(e.target.value)||0;refreshAll();save()};
@@ -589,7 +597,7 @@ let curInv=null;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const addDays=(s,n)=>{const[y,m,d]=s.split('-').map(Number),t=new Date(y,m-1,d+n);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 const dLabel=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
-const fm=(n,c)=>c==='USD'?usd(n):c==='NGN'?ngn(n):(c&&c!=='GHS'?(n<0?'−':'')+c+' '+f2(n):gh(n));
+const fm=(n,c)=>c==='USD'?usd(n):c==='NGN'?ngn(n):c==='CAD'?cad(n):(c&&c!=='GHS'?(n<0?'−':'')+c+' '+f2(n):gh(n));
 function invTot(x){const sub=x.lines.reduce((a,l)=>a+(+l.q||0)*(+l.p||0),0),disc=+x.disc||0,del=+x.del||0,base=sub-disc+del,tax=base*(+x.tax||0)/100;return{sub,disc,del,tax,total:base+tax}}
 function stat(x){if(x.status==='paid')return['Paid','paid'];if(x.status!=='sent')return['Draft','draft'];return x.due&&x.due<today()?['Overdue','late']:['Sent','sent']}
 const getInv=()=>S.inv.list.find(x=>x.id===curInv);
@@ -607,7 +615,7 @@ function lineHTML(l,ix,c){return `<div class="ln" data-li="${ix}"><label class="
 function renderEd(){const x=getInv(),[lb,k]=stat(x),F=(key,label,extra='')=>`<label class="f">${label}<input data-k="${key}" value="${esc(v(x[key]))}"${extra}></label>`;
  $('ied').innerHTML=`<div class="edtop"><button class="lnk" data-act="back">← All invoices</button><span class="chip ${k}">${lb}</span></div>
  <div class="egrid">${F('no','Invoice number')}${F('date','Date',' type="date"')}${F('due','Due date',' type="date"')}
-  <label class="f">Currency<select data-k="cur"><option value="GHS"${x.cur==='GHS'?' selected':''}>GH¢ cedis</option><option value="USD"${x.cur==='USD'?' selected':''}>US dollars</option></select></label></div>
+  <label class="f">Currency<select data-k="cur">${curOpts(x.cur)}</select></label></div>
  <h2>Bill to</h2><div class="egrid">${F('client','Client name')}${F('contact','Phone or email')}<label class="f wide">Address or delivery location<input data-k="addr" value="${esc(x.addr||'')}"></label></div>
  <h2>Items</h2><div id="lines">${x.lines.map((l,i)=>lineHTML(l,i,x.cur)).join('')}</div>
  <button class="btn addrow" data-act="addline">+ Add line</button>
@@ -648,7 +656,7 @@ function markPaid(x){if(x.status==='paid'){x.status='sent';x.paidAt=null;renderE
  ${ins.length?`<label class="opt"><input type="checkbox" id="pAdd" checked> Add it to this month’s budget as money in</label><label class="fl">Section<select id="pSec">${ins.map(c=>`<option value="${esc(c.k)}">${esc(c.t)}</option>`).join('')}</select></label>`:''}
  <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Mark paid</button></div>`,()=>{
   x.status='paid';x.paidAt=today();
-  if(ins.length&&$('pAdd').checked)S.items.push({...mk(`${x.no} · ${x.client||'Invoice'}`,$('pSec').value,x.cur,t,true),actual:t,used:true});
+  const y=inB(t,x.cur);if(ins.length&&$('pAdd').checked)S.items.push({...mk(`${x.no} · ${x.client||'Invoice'}${y.tag}`,$('pSec').value,y.cur,y.amt,true),actual:y.amt,used:true});
   renderLedger();summary();renderEd();save();toast(`${x.no} marked paid`)},'Mark paid')}
 const b64=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 function openPdf(x){const b=S.inv.biz,lines=x.lines.filter(l=>(l.d||'').trim()||+l.p);
@@ -704,7 +712,7 @@ $('lForgot').onclick=async()=>{if(!INIT()){toast('Open Budget Wise in Telegram t
    if(r.ok){S.lock=null;save();hideLock();$('lock').style.zIndex='';renderPin();newPin()}else{$('lock').style.zIndex='';toast(j.error||'That code is not right')}}catch(e){$('lock').style.zIndex='';toast('Could not check the code')}},'Reset PIN');
  const back=()=>{if(!unlocked)$('lock').style.zIndex=''};M.addEventListener('click',back,{once:true})};
 // ---------- App updates: check for a newer published version, reload without closing Telegram ----------
-const APPV='2026-12-22.14';
+const APPV='2026-12-22.15';
 async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
 function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);
@@ -770,7 +778,7 @@ function renderCash(){if(typeof renderWorth==='function')renderWorth();const c=c
  $('cpEq').innerHTML=`<div><span>Cash you have</span><span>${gh(c.have)}</span></div><div><span>+ Owed to you</span><span>${gh(c.ow)}</span></div>${S.cpInv!==false?`<div><span>+ Unpaid invoices</span><span>${gh(c.inv)}</span></div>`:''}<div><span>− You owe</span><span>${gh(c.io)}</span></div><div class="gt"><span>Cash position</span><span>${gh(c.pos)}</span></div>`;
  const A=S.cash||[];if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#accs'))return;
  $('accs').innerHTML=A.length?A.map((x,i)=>`<div class="acc" data-ai="${i}"><label class="an"><span>Account</span><input data-ak="name" value="${esc(x.name)}" placeholder="For example: MTN MoMo"></label>
-  <label class="ac"><span>Currency</span><select data-ak="cur"><option value="GHS"${x.cur==='GHS'?' selected':''}>GH¢</option><option value="USD"${x.cur==='USD'?' selected':''}>US $</option><option value="NGN"${x.cur==='NGN'?' selected':''}>Naira ₦</option></select></label>
+  <label class="ac"><span>Currency</span><select data-ak="cur">${curOpts(x.cur)}</select></label>
   <label class="abl"><span>Balance</span><input class="ab" data-ak="bal" inputmode="decimal" value="${esc(v(x.bal))}"></label><button class="del ax" data-adel="${i}" aria-label="Remove account">×</button>
   <div class="au">${x.at?'Updated '+esc(dLabel(x.at)):'Not updated yet'}${x.cur!=='GHS'&&x.bal?' · ≈ '+gh(toG(+x.bal,x.cur)):''}</div></div>`).join('')
   :'<p class="iempty">Add where you keep money: MoMo, each bank account, cash at home. Just the balance, nothing else.</p>';
@@ -786,7 +794,7 @@ $('accs').addEventListener('click',e=>{const b=e.target.closest('[data-adel]');i
 $('cpInvChk').onchange=e=>{S.cpInv=e.target.checked;renderCash();save()};
 // ---------- Investments ----------
 const VT=['Stocks','Treasury bill','Fixed deposit','Money market fund','Savings plan','Mutual fund','Crypto','Bond','Business stake','Other'];
-const KNOWN=['GHS','USD','NGN'];
+const KNOWN=['GHS','USD','NGN','CAD'];
 const dBetween=(a,b)=>{const n=Math.round((new Date(b+'T00:00')-new Date(a+'T00:00'))/864e5);return isFinite(n)?n:0};
 // Interest-bearing (T-bills, fixed deposits): simple interest a year on the amount paid, from the start date, stopping at maturity.
 const accrues=x=>!x.sym&&+x.rate>0&&+x.amt>0&&x.start&&x.value==null;
@@ -823,7 +831,7 @@ function renderHoldings(){const G={};for(const x of S.invest||[]){if(x.closed||!
    <div class="btns" style="gap:8px"><button class="btn" style="height:40px;font-size:14px" data-alert="${esc(g.key)}">${S.alerts&&S.alerts[g.key]?'Alert: '+[S.alerts[g.key].above!=null?'above '+fm(S.alerts[g.key].above,g.cur):'',S.alerts[g.key].below!=null?'below '+fm(S.alerts[g.key].below,g.cur):''].filter(Boolean).join(', '):'Set a price alert'}</button></div>
    ${g.px!=null&&avg?`<div class="vt">The price is ${g.px>=avg?`${fm(g.px-avg,g.cur)} above`:`${fm(avg-g.px,g.cur)} below`} your average${g.chg!=null?` · ${(+g.chg>=0?'+':'')+(+g.chg).toFixed(2)}% today`:''}</div>`:''}</div>`}).join('')}</div>`:''}
 function investDialog(x){const ed=!!x;x=x||{name:'',type:'Stocks',where:'',cur:'GHS',amt:null,value:null,start:today(),mat:'',rate:null,notes:''};let pick=x.sym?{key:x.sym,code:x.code,name:x.pxName||x.name,exch:x.exch}:null,tq;
- const curOpt=c=>`<option value="GHS"${c==='GHS'?' selected':''}>GH¢ cedis</option><option value="USD"${c==='USD'?' selected':''}>US dollars</option><option value="NGN"${c==='NGN'?' selected':''}>Naira</option>`;
+ const curOpt=c=>curOpts(c);
  dialog(`<h2>${ed?'Edit investment':'Add investment'}</h2>
  <label class="fl">Type<select id="vty">${VT.map(t=>`<option${x.type===t?' selected':''}>${t}</option>`).join('')}</select></label>
  <div id="vStock"><label class="fl" id="vqL">Search the company<input id="vq" placeholder="For example: Dangote, Nvidia, MTN Ghana" autocomplete="off"></label>
@@ -893,7 +901,7 @@ function alertDialog(sym,name,cur){const a=(S.alerts=S.alerts||{})[sym]||{};
  dialog(`<h2>Price alert for ${esc(name)}</h2><p>BudgetWiseBot messages you in Telegram when the price crosses a level. Prices are checked every 30 minutes.</p>
  <label class="fl">Tell me when it goes above<input id="aUp" inputmode="decimal" value="${esc(v(a.above))}" placeholder="Leave empty for none"></label>
  <label class="fl">Tell me when it falls below<input id="aDn" inputmode="decimal" value="${esc(v(a.below))}" placeholder="Leave empty for none"></label>
- <p class="note">Prices in ${esc(cur==='NGN'?'naira':cur==='USD'?'US dollars':cur||'')}.</p>
+ <p class="note">Prices in ${esc(cur==='NGN'?'naira':cur==='USD'?'US dollars':cur==='CAD'?'Canadian dollars':cur||'')}.</p>
  <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Save alert</button></div>`,()=>{const up=num($('aUp').value),dn=num($('aDn').value);
   if(up==null&&dn==null)delete S.alerts[sym];else S.alerts[sym]={name,above:up,below:dn};renderInvest();save();syncRem(true);toast(up==null&&dn==null?'Alert removed':'Alert saved')},'Save alert')}
 // ---------- Trend ----------
@@ -924,7 +932,7 @@ function renderGoals(){const L=S.goals;
 function goalDialog(x){const ed=!!x;x=x||{name:'',target:null,cur:'GHS',deadline:'',col:(S.goals.length+3)%8};
  dialog(`<h2>${ed?'Edit goal':'New goal'}</h2><label class="fl">What are you saving for?<input id="gn" value="${esc(x.name)}" placeholder="For example: New laptop"></label>
  <label class="fl">Target amount<input id="gt" inputmode="decimal" value="${esc(v(x.target))}"></label>
- <label class="fl">Currency<select id="gcur"><option value="GHS"${x.cur==='GHS'?' selected':''}>GH¢ cedis</option><option value="USD"${x.cur==='USD'?' selected':''}>US dollars</option></select></label>
+ <label class="fl">Currency<select id="gcur">${curOpts(x.cur)}</select></label>
  <label class="fl">Target date (optional)<input id="gd" type="date" value="${esc(x.deadline||'')}"></label>
  <p style="margin:8px 0 0">Colour</p><div class="sw">${[0,1,2,3,4,5,6,7].map(n=>`<label><input type="radio" name="gcol" value="${n}"${x.col===n?' checked':''} aria-label="Colour ${n+1}"><span style="--c:var(--c${n})"></span></label>`).join('')}</div>
  <div class="btns">${ed?'<button class="btn dz" id="gdel">Delete goal</button>':''}<button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>${ed?'Save':'Create goal'}</button></div>`,()=>{
@@ -938,7 +946,7 @@ function goalAdd(x){const outs=S.cats.filter(c=>c.flow==='out');
  ${outs.length?`<label class="opt"><input type="checkbox" id="gb"> Also count it as money out in this month’s budget</label><label class="fl">Section<select id="gsec">${outs.map(c=>`<option value="${esc(c.k)}">${esc(c.t)}</option>`).join('')}</select></label>`:''}
  <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Add</button></div>`,()=>{
   const a=num($('ga').value);if(!a){toast('Enter an amount');return}(x.adds=x.adds||[]).push({amt:+a.toFixed(2),date:$('gdt').value||today()});
-  if(outs.length&&$('gb').checked&&a>0){S.items.push({...mk(`Savings · ${x.name}`,$('gsec').value,x.cur,+a.toFixed(2),true),actual:+a.toFixed(2),used:true});renderLedger();summary()}
+  if(outs.length&&$('gb').checked&&a>0){const y=inB(a,x.cur);S.items.push({...mk(`Savings · ${x.name}${y.tag}`,$('gsec').value,y.cur,y.amt,true),actual:y.amt,used:true});renderLedger();summary()}
   renderGoals();save();try{TG&&TG.HapticFeedback.notificationOccurred('success')}catch(e){}toast(gSaved(x)>=(+x.target||Infinity)?`${x.name}: goal reached!`:`Added to ${x.name}`)},'Add');
  setTimeout(()=>{const i=$('ga');i&&i.focus()},50)}
 $('gNew').onclick=()=>goalDialog();
@@ -951,11 +959,11 @@ $('fab').onclick=()=>{if(!S.cats.length){toast('Add a section first');return}con
  dialog(`<h2>Quick add</h2><label class="fl">Amount<input id="qa" inputmode="decimal" placeholder="0.00"></label>
  <label class="fl">What for<input id="qn" list="qnl" placeholder="For example: Fuel"><datalist id="qnl">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>
  <label class="fl">Section<select id="qs">${S.cats.map(c=>`<option value="${esc(c.k)}"${c===def?' selected':''}>${esc(c.t)}${c.flow==='in'?' (money in)':''}</option>`).join('')}</select></label>
- <label class="fl">Currency<select id="qc"><option value="GHS">GH¢</option><option value="USD">US $</option></select></label>
+ <label class="fl">Currency<select id="qc">${curOpts()}</select></label>
  <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Add</button></div>`,()=>{
   const a=num($('qa').value),n=$('qn').value.trim()||'Spend',k=$('qs').value,cu=$('qc').value;if(!(a>0)){toast('Enter an amount');return}lastQ=k;
   const ex=S.items.find(i=>i.cat===k&&!i.paused&&i.name.trim().toLowerCase()===n.toLowerCase());
-  if(ex){const add=ex.cur===cu?a:(cu==='USD'?a*S.rate:a/S.rate);ex.actual=+((ex.actual||0)+add).toFixed(2);ex.used=true}
+  if(ex){const add=ex.cur===cu?a:a*rOf(cu)/rOf(ex.cur);ex.actual=+((ex.actual||0)+add).toFixed(2);ex.used=true}
   else S.items.push({...mk(n,k,cu,0,true),actual:+a.toFixed(2),used:true});
   renderLedger();summary();save();try{TG&&TG.HapticFeedback.notificationOccurred('success')}catch(e){}toast(ex?`Added to ${ex.name}`:`Added ${n}`)},'Add');
  const qs=$('qs'),qc=$('qc'),sync=()=>{const c=catOf(qs.value);if(c)qc.value=c.cur||'GHS'};sync();qs.onchange=sync;setTimeout(()=>{const i=$('qa');i&&i.focus()},50)};
@@ -995,7 +1003,7 @@ function renderOEd(){const x=getOw(),[lb,k]=oStat(x),F=(key,label,extra='')=>`<l
  $('oed').innerHTML=`<div class="edtop"><button class="lnk" data-oact="back">${T('back')}</button><span class="chip ${k}">${lb}</span></div>
  <div class="egrid">${F('who',T('who'))}${F('contact','Phone (optional)',' inputmode="tel"')}<label class="f wide">What it’s for<input data-ok2="what" value="${esc(x.what||'')}" placeholder="${esc(T('ph'))}"></label></div>
  <div class="egrid">${F('amount','Amount',' inputmode="decimal"')}
-  <label class="f">Currency<select data-ok2="cur"><option value="GHS"${x.cur==='GHS'?' selected':''}>GH¢ cedis</option><option value="USD"${x.cur==='USD'?' selected':''}>US dollars</option><option value="NGN"${x.cur==='NGN'?' selected':''}>₦ naira</option></select></label>
+  <label class="f">Currency<select data-ok2="cur">${curOpts(x.cur)}</select></label>
   ${F('date','Date',' type="date"')}${F('due',T('due'),' type="date"')}</div>
  <label class="f wide">Notes<textarea data-ok2="notes">${esc(x.notes||'')}</textarea></label>
  <h2>${T('pays')}</h2>${pays||'<p class="mut">No payments yet.</p>'}
@@ -1013,9 +1021,8 @@ function payDialog(x,full){const inMode=OM==='owe',secs=S.cats.filter(c=>c.flow=
  <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Save payment</button></div>`,()=>{
   const a=num($('pAmt').value);if(!(a>0)){toast('Enter the amount paid');return}const d=$('pDt').value||today();
   (x.pays=x.pays||[]).push({amt:+a.toFixed(2),date:d});
-  // Budget rows are in cedis or dollars, so a naira payment goes in as cedis at the rate on the day it is recorded.
-  const nai=x.cur==='NGN',ba=+(nai?toG(a,'NGN'):a).toFixed(2);
-  if(secs.length&&$('pAdd').checked)S.items.push({...mk(`${inMode?'':'To '}${x.who||(inMode?'Repayment':'Debt')}${x.what?' · '+x.what:''}${nai?` (${ngn(a)})`:''}`,$('pSec').value,nai?'GHS':x.cur,ba,true),actual:ba,used:true});
+  const y=inB(a,x.cur);
+  if(secs.length&&$('pAdd').checked)S.items.push({...mk(`${inMode?'':'To '}${x.who||(inMode?'Repayment':'Debt')}${x.what?' · '+x.what:''}${y.tag}`,$('pSec').value,y.cur,y.amt,true),actual:y.amt,used:true});
   renderLedger();summary();renderOwed();save();toast(balOf(x)<.005?`${x.who||'Debt'} fully paid`:`Payment saved. ${fm(balOf(x),x.cur)} ${inMode?'still owed':'left to pay'}`)},'Save payment');
  if(!full)setTimeout(()=>{const i=$('pAmt');i&&i.select()},50)}
 $('kOwC').onclick=()=>setTab('owe');$('kIoC').onclick=()=>setTab('iowe');
