@@ -704,7 +704,7 @@ $('lForgot').onclick=async()=>{if(!INIT()){toast('Open Budget Wise in Telegram t
    if(r.ok){S.lock=null;save();hideLock();$('lock').style.zIndex='';renderPin();newPin()}else{$('lock').style.zIndex='';toast(j.error||'That code is not right')}}catch(e){$('lock').style.zIndex='';toast('Could not check the code')}},'Reset PIN');
  const back=()=>{if(!unlocked)$('lock').style.zIndex=''};M.addEventListener('click',back,{once:true})};
 // ---------- App updates: check for a newer published version, reload without closing Telegram ----------
-const APPV='2026-12-09.13';
+const APPV='2026-12-22.14';
 async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
 function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);
@@ -995,7 +995,7 @@ function renderOEd(){const x=getOw(),[lb,k]=oStat(x),F=(key,label,extra='')=>`<l
  $('oed').innerHTML=`<div class="edtop"><button class="lnk" data-oact="back">${T('back')}</button><span class="chip ${k}">${lb}</span></div>
  <div class="egrid">${F('who',T('who'))}${F('contact','Phone (optional)',' inputmode="tel"')}<label class="f wide">What it’s for<input data-ok2="what" value="${esc(x.what||'')}" placeholder="${esc(T('ph'))}"></label></div>
  <div class="egrid">${F('amount','Amount',' inputmode="decimal"')}
-  <label class="f">Currency<select data-ok2="cur"><option value="GHS"${x.cur==='GHS'?' selected':''}>GH¢ cedis</option><option value="USD"${x.cur==='USD'?' selected':''}>US dollars</option></select></label>
+  <label class="f">Currency<select data-ok2="cur"><option value="GHS"${x.cur==='GHS'?' selected':''}>GH¢ cedis</option><option value="USD"${x.cur==='USD'?' selected':''}>US dollars</option><option value="NGN"${x.cur==='NGN'?' selected':''}>₦ naira</option></select></label>
   ${F('date','Date',' type="date"')}${F('due',T('due'),' type="date"')}</div>
  <label class="f wide">Notes<textarea data-ok2="notes">${esc(x.notes||'')}</textarea></label>
  <h2>${T('pays')}</h2>${pays||'<p class="mut">No payments yet.</p>'}
@@ -1003,7 +1003,7 @@ function renderOEd(){const x=getOw(),[lb,k]=oStat(x),F=(key,label,extra='')=>`<l
  <div class="btns ebtns">${k==='paid'?'':'<button class="btn pri" data-oact="pay">Record a payment</button><button class="btn" data-oact="full">Mark fully paid</button>'}
  <button class="btn" data-oact="off">${x.off?'Reopen':'Write off'}</button><button class="btn dz" data-oact="del">Delete</button></div>`;
  refreshOTot()}
-function refreshOTot(){const x=getOw();if(!x)return;$('otot').innerHTML=`<div><span>Amount</span><span>${fm(+x.amount||0,x.cur)}</span></div><div><span>Paid back</span><span>${fm(paidOf(x),x.cur)}</span></div><div class="gt"><span>${x.off?'Written off':T('left')}</span><span>${fm(balOf(x),x.cur)}</span></div>`;
+function refreshOTot(){const x=getOw();if(!x)return;$('otot').innerHTML=`<div><span>Amount</span><span>${fm(+x.amount||0,x.cur)}</span></div><div><span>Paid back</span><span>${fm(paidOf(x),x.cur)}</span></div><div class="gt"><span>${x.off?'Written off':T('left')}</span><span>${fm(balOf(x),x.cur)}</span></div>${x.cur&&x.cur!=='GHS'?`<div><span>In cedis, about</span><span>${gh(toG(balOf(x),x.cur))}</span></div>`:''}`;
  $('oed').querySelector('.chip').textContent=oStat(x)[0];$('oed').querySelector('.chip').className='chip '+oStat(x)[1]}
 function payDialog(x,full){const inMode=OM==='owe',secs=S.cats.filter(c=>c.flow===(inMode?'in':'out')),bal=+balOf(x).toFixed(2),pick=inMode?'recv':'debt';
  dialog(`<h2>${full?'Mark fully paid':'Record a payment'}</h2><p>${inMode?`${esc(x.who||'They')} still owe${x.who?'s':''}`:`You still owe ${esc(x.who||'them')}`} ${fm(bal,x.cur)}.</p>
@@ -1013,7 +1013,9 @@ function payDialog(x,full){const inMode=OM==='owe',secs=S.cats.filter(c=>c.flow=
  <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Save payment</button></div>`,()=>{
   const a=num($('pAmt').value);if(!(a>0)){toast('Enter the amount paid');return}const d=$('pDt').value||today();
   (x.pays=x.pays||[]).push({amt:+a.toFixed(2),date:d});
-  if(secs.length&&$('pAdd').checked)S.items.push({...mk(`${inMode?'':'To '}${x.who||(inMode?'Repayment':'Debt')}${x.what?' · '+x.what:''}`,$('pSec').value,x.cur,+a.toFixed(2),true),actual:+a.toFixed(2),used:true});
+  // Budget rows are in cedis or dollars, so a naira payment goes in as cedis at the rate on the day it is recorded.
+  const nai=x.cur==='NGN',ba=+(nai?toG(a,'NGN'):a).toFixed(2);
+  if(secs.length&&$('pAdd').checked)S.items.push({...mk(`${inMode?'':'To '}${x.who||(inMode?'Repayment':'Debt')}${x.what?' · '+x.what:''}${nai?` (${ngn(a)})`:''}`,$('pSec').value,nai?'GHS':x.cur,ba,true),actual:ba,used:true});
   renderLedger();summary();renderOwed();save();toast(balOf(x)<.005?`${x.who||'Debt'} fully paid`:`Payment saved. ${fm(balOf(x),x.cur)} ${inMode?'still owed':'left to pay'}`)},'Save payment');
  if(!full)setTimeout(()=>{const i=$('pAmt');i&&i.select()},50)}
 $('kOwC').onclick=()=>setTab('owe');$('kIoC').onclick=()=>setTab('iowe');
