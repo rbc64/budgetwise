@@ -46,7 +46,7 @@ body:not([data-tab=budget]) .pb{display:none}body:not([data-tab=inv]) .pi{displa
 body[data-tab=iowe] .po .ikp>div:first-child{background:var(--c2)}body:not([data-tab=goal]) .pg{display:none}.tab[data-tab=goal]{--tc:var(--c5)}body:not([data-tab=cash]) .pc{display:none}.tab[data-tab=cash]{--tc:var(--c3)}body:not([data-tab=invest]) .pv{display:none}.tab[data-tab=invest]{--tc:var(--c6)}
 .tabs{overflow-x:auto}.tab{flex:none}
 </style>
-<nav class="tabs" aria-label="Sections"><button class="tab" data-tab="budget" aria-current="true">Budget</button><button class="tab" data-tab="owe" aria-current="false">Owed to me</button><button class="tab" data-tab="iowe" aria-current="false">I owe</button><button class="tab" data-tab="inv" aria-current="false">Invoices</button><button class="tab" data-tab="goal" aria-current="false">Goals</button><button class="tab" data-tab="cash" aria-current="false">Cash position</button><button class="tab" data-tab="invest" aria-current="false">Investments</button></nav>
+<nav class="tabs" aria-label="Sections"><button class="tab" data-tab="budget" aria-current="true">Budget</button><button class="tab" data-tab="owe" aria-current="false">Owed to me</button><button class="tab" data-tab="iowe" aria-current="false">I owe</button><button class="tab" data-tab="inv" aria-current="false">Invoices</button><button class="tab" data-tab="goal" aria-current="false">Goals</button><button class="tab" data-tab="cash" aria-current="false">Cash position</button><button class="tab" data-tab="invest" aria-current="false">Investments</button><button class="tab" data-tab="org" aria-current="false">Organization</button></nav>
 <header class="band top pb">
   <div><h1 id="title">Monthly ledger</h1><p class="mut" style="margin:0">Budgeted against actual, everything in Ghana cedis.</p><p class="status" id="status">Loading…</p><p class="upd" id="updBar"><span id="updMsg"></span><button class="lnk" id="upd">Update app</button></p></div>
   <div class="ctl">
@@ -279,6 +279,18 @@ body:not([data-tab=budget]) .fab{display:none}
   <p class="lgd"><span style="background:var(--c3)"></span>Cash position <span style="background:var(--c6)"></span>Overall total</p>
   <h2 style="font-size:22px;margin:28px 0 6px">Past months</h2><div id="cpHist"></div>
 </section>
+<style>
+body:not([data-tab=org]) .pr{display:none}.tab[data-tab=org]{--tc:var(--c7)}.pr .ikp>div:first-child{background:var(--c7);color:var(--onc)}
+.ognav{display:flex;align-items:center;gap:8px;margin:18px 0 0}.ognav b{min-width:9.5em;text-align:center;font-size:17px}.ognav .btn{width:48px;padding:0;font-size:22px}
+.ogsec{margin-top:26px}.ogsh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 14px;padding:12px 14px;border-radius:10px;border-left:6px solid var(--c);background:color-mix(in srgb,var(--c) 13%,var(--bg))}
+.ogsh h3{margin:0;font:700 19px/1.2 'Libre Caslon Text',Georgia,serif;color:var(--c)}.ogsh span{font-weight:600;white-space:nowrap}
+.ogl{display:grid;grid-template-columns:minmax(0,1fr) 52px;border-bottom:1px solid var(--rule);align-items:stretch}
+.ogl>button:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;min-height:50px;padding:6px 4px;border:0;background:none;text-align:left;font-size:15px;color:var(--ink)}
+.ogl b{white-space:nowrap;font-weight:600}.ogl .z{color:var(--mut);font-weight:500}.ogl small{grid-column:1/-1;color:var(--mut);font-size:13px}.ogl small.bad{color:var(--over)}
+.ogh{font-size:24px;margin:34px 0 0}
+@media(max-width:640px){.pr .ikp{grid-template-columns:1fr}.pr .ikp .kv{font-size:24px}}
+</style>
+<section class="band pr"><div id="orgv"></div></section>
 <section class="band pv">
   <div class="ih"><div><h1>Investments</h1><p class="mut">Treasury bills, fixed deposits, stocks, crypto and the rest. Kept apart from your cash.</p></div><button class="btn pri" id="vNew">+ Add investment</button></div>
   <p class="upd" style="margin:-6px 0 12px"><span id="vRefSt">Share prices update by themselves while this tab is open.</span><button class="lnk" id="vRef">Refresh prices</button></p>
@@ -389,8 +401,8 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 const mk=(name,cat,cur,budget,custom=false)=>({id:uid(),name,cat,cur,budget,actual:null,used:false,custom,owed:null});
 const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
 const fresh=()=>({v:1,month:ym(new Date()),rate:11.6,rateMode:'auto',live:null,fee:0,income:0,items:[],cats:starter(),history:[],
- inv:{biz:{name:'',phone:'',email:'',addr:'',pay:'',notes:'Thank you for your business.',prefix:'INV-'},next:1,list:[]},owed:[],iowe:[],goals:[],cash:[],invest:[],cpInv:true,rem:{on:true,days:2}});
-const up=r=>{const f=fresh(),ri=r.inv||{};return{...f,...r,cats:Array.isArray(r.cats)&&r.cats.length?r.cats:legacy(),inv:{...f.inv,...ri,biz:{...f.inv.biz,...(ri.biz||{})},list:Array.isArray(ri.list)?ri.list:[]},owed:Array.isArray(r.owed)?r.owed:[],iowe:Array.isArray(r.iowe)?r.iowe:[],cash:Array.isArray(r.cash)?r.cash:[],invest:Array.isArray(r.invest)?r.invest:[],goals:Array.isArray(r.goals)?r.goals:[],rem:{...f.rem,...(r.rem||{})}}};
+ inv:{biz:{name:'',phone:'',email:'',addr:'',pay:'',notes:'Thank you for your business.',prefix:'INV-'},next:1,list:[]},owed:[],iowe:[],goals:[],cash:[],invest:[],cpInv:true,org:null,rem:{on:true,days:2}});
+const up=r=>{const f=fresh(),ri=r.inv||{};return{...f,...r,cats:Array.isArray(r.cats)&&r.cats.length?r.cats:legacy(),inv:{...f.inv,...ri,biz:{...f.inv.biz,...(ri.biz||{})},list:Array.isArray(ri.list)?ri.list:[]},owed:Array.isArray(r.owed)?r.owed:[],iowe:Array.isArray(r.iowe)?r.iowe:[],cash:Array.isArray(r.cash)?r.cash:[],invest:Array.isArray(r.invest)?r.invest:[],goals:Array.isArray(r.goals)?r.goals:[],org:r.org&&Array.isArray(r.org.tx)&&Array.isArray(r.org.lines)&&Array.isArray(r.org.secs)?r.org:null,rem:{...f.rem,...(r.rem||{})}}};
 const TG=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)?Telegram.WebApp:null;
 const CS=TG&&TG.isVersionAtLeast&&TG.isVersionAtLeast('6.9')?TG.CloudStorage:null;
 const OWNER=null; // optional: put your numeric Telegram ID here to lock the app to your account
@@ -463,14 +475,13 @@ function refreshRow(row,i){const c=catOf(i.cat),m=row.querySelector('.meta'),vr=
  if(c.flow==='out'){vr.textContent=Math.abs(d)<.005?'On budget':gh(Math.abs(d))+(d>0?' under':' over');vr.className='var '+(d<-.004?'over':'under')}
  else{vr.textContent=Math.abs(d)<.005?'In full':gh(Math.abs(d))+(d>0?' short':' extra');vr.className='var '+(d>.004?'over':'under')}}
 
-function renderLedger(){S.cats.forEach((c,i)=>{if(!Number.isInteger(c.col))c.col=i%8});$('hint').textContent=S.items.length?'':'Add your own items to each section. Use Edit or Remove section to make the sections fit your life; everything saves as you type. Tracking a church? Tap Church setup below the sections.';
+function renderLedger(){S.cats.forEach((c,i)=>{if(!Number.isInteger(c.col))c.col=i%8});$('hint').textContent=S.items.length?'':'Add your own items to each section. Use Edit or Remove section to make the sections fit your life; everything saves as you type.';
  $('ledger').innerHTML=S.cats.map(c=>{const its=S.items.filter(i=>i.cat===c.k),k=esc(c.k);
  return `<section class="cat${c.owed?' owe':''}" data-cat="${k}" style="--c:var(--c${colOf(c)})"><div class="ch"><div><h2>${esc(c.t)}</h2><p>${esc(c.d||(c.flow==='in'?'Money in, not spending.':''))}</p></div>
  <div class="chr"><div class="sub" data-sub="${k}"></div><div class="cact"><button class="lnk" data-ren="${k}">Edit</button><button class="lnk dz" data-cdel="${k}">Remove section</button></div></div></div>
  ${its.length?its.map(i=>rowHTML(i,c)).join(''):`<p class="empty">Nothing here yet.</p>`}
  <button class="btn addrow" data-add="${k}">+ Add ${c.flow==='in'?'entry':c.k==='debt'?'debt payment':'item'}</button></section>`}).join('')
- +`<div class="newsec"><button class="btn pri" data-newsec="1">+ Add section</button><span class="mut">For a new kind of cost, such as transport or school fees.</span></div>`
- +`<div class="newsec"><button class="btn" data-church="1">Church setup</button><span class="mut">Ready-made sections for tithes, offerings, dues, gifts and church expenses.</span></div>`;
+ +`<div class="newsec"><button class="btn pri" data-newsec="1">+ Add section</button><span class="mut">For a new kind of cost, such as transport or school fees.</span></div>`;
  document.querySelectorAll('.row').forEach(r=>refreshRow(r,find(r.dataset.id)))}
 
 function summary(){const t=totals(),dv=t.ob-t.oa;
@@ -492,7 +503,7 @@ function renderHist(){const h=S.history||[];
   return `<tr><td>${esc(mLabel(r.month))}</td><td>${gh(r.bud)}</td><td>${gh(r.act)}</td><td class="${d<0?'over':'under'}">${gh(d)}</td><td>${gh(r.recv)}</td><td>${esc(Number(r.rate).toFixed(2))}</td><td><button class="del" data-hdel="${ix}" aria-label="Remove month">×</button></td></tr>`}).join('')}</tbody></table>`
   :'<p>Months you close appear here with their totals.</p>'}
 
-function renderAll(){$('month').value=S.month;$('rate').value=S.rate;$('fee').value=S.fee||'';$('income').value=S.income||'';$('incCur').innerHTML=curOpts(S.incCur,1);renderLedger();summary();renderHist();renderInv();renderOwed();renderGoals();renderCash();renderInvest();if(typeof renderRem==='function')renderRem();if(typeof renderPin==='function'){renderPin();if(hasPin()&&!unlocked)showLock()}}
+function renderAll(){$('month').value=S.month;$('rate').value=S.rate;$('fee').value=S.fee||'';$('income').value=S.income||'';$('incCur').innerHTML=curOpts(S.incCur,1);renderLedger();summary();renderHist();renderInv();renderOwed();renderGoals();renderCash();renderInvest();renderOrg();if(typeof renderRem==='function')renderRem();if(typeof renderPin==='function'){renderPin();if(hasPin()&&!unlocked)showLock()}}
 const refreshAll=()=>{document.querySelectorAll('.row').forEach(r=>refreshRow(r,find(r.dataset.id)));summary()};
 
 const L=$('ledger');
@@ -507,7 +518,6 @@ L.addEventListener('change',e=>{const el=e.target;if(el.dataset.f!=='used')retur
  i.used=el.checked;i.actual=el.checked?i.budget:null;row.querySelector('[data-f=actual]').value=v(i.actual);refreshRow(row,i);summary();save()});
 L.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.newsec){secDialog();return}
- if(b.dataset.church){churchDialog();return}
  if(b.dataset.ren){secDialog(catOf(b.dataset.ren));return}
  if(b.dataset.cdel){const c=catOf(b.dataset.cdel),n=S.items.filter(i=>i.cat===c.k).length;
   dialog(`<h2>Remove ${esc(c.t)}?</h2><p>${n?`Its ${n} item${n>1?'s':''} will be removed too. `:''}Past months keep their totals. You can undo straight after.</p><div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Remove section</button></div>`,
@@ -554,15 +564,6 @@ M.addEventListener('click',e=>{if(e.target===M||e.target.dataset.x!=null)close()
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 function dialog(html,ok,label){$('dlg').innerHTML=html;M.classList.add('open');const b=$('dlg').querySelector('[data-ok]');if(b)b.onclick=()=>{ok&&ok();close()};($('dlg').querySelector('[data-ok],[data-x]')).focus();
  if(TG){try{TG.BackButton.onClick(close);TG.BackButton.show();if(ok){mbH=()=>{ok();close()};TG.MainButton.setText(label||'Confirm');TG.MainButton.onClick(mbH);TG.MainButton.show()}}catch(e){}}}
-function churchDialog(){const has=S.items.length>0;
- dialog(`<h2>Use the church setup?</h2><p>Adds money coming in (tithes, offerings, dues, gifts, donations) and money going out (staff, building, services, alms and outreach, administration, projects), with the usual entries named and every amount at zero. Change or remove anything you don’t need.</p>
- <label class="opt"><input type="radio" name="chm" value="new"${has?'':' checked'}> Replace the sections here now${has?` (removes ${S.items.length} item${S.items.length>1?'s':''})`:''}</label>
- <label class="opt"><input type="radio" name="chm" value="add"${has?' checked':''}> Keep them and add the church ones below</label>
- <p>Past months, invoices and the other tabs stay. You can undo straight after.</p>
- <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Use church setup</button></div>`,()=>{
-  const rep=document.querySelector('input[name=chm]:checked').value==='new';snap();if(rep){S.items=[];S.cats=[]}
-  for(const[k,t,d,flow,names]of CHURCH){if(S.cats.some(c=>c.k===k))continue;S.cats.push({k,t,d,cur:'GHS',flow,col:S.cats.length%8});for(const n of names)S.items.push(mk(n,k,'GHS',0,true))}
-  S.kind='church';renderAll();save();toast('Church setup ready',true)},'Use church setup')}
 function secDialog(c){const ed=!!c;
  dialog(`<h2>${ed?'Edit section':'Add a section'}</h2>
  <label class="fl">Name<input id="sn" value="${ed?esc(c.t):''}" placeholder="For example: Transport"></label>
@@ -733,7 +734,7 @@ $('lForgot').onclick=async()=>{if(!INIT()){toast('Open Budget Wise in Telegram t
    if(r.ok){S.lock=null;save();hideLock();$('lock').style.zIndex='';renderPin();newPin()}else{$('lock').style.zIndex='';toast(j.error||'That code is not right')}}catch(e){$('lock').style.zIndex='';toast('Could not check the code')}},'Reset PIN');
  const back=()=>{if(!unlocked)$('lock').style.zIndex=''};M.addEventListener('click',back,{once:true})};
 // ---------- App updates: check for a newer published version, reload without closing Telegram ----------
-const APPV='2026-12-29.17';
+const APPV='2026-12-29.18';
 async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
 function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);
@@ -974,6 +975,88 @@ function goalAdd(x){let gv;const outs=S.cats.filter(c=>c.flow==='out');
 $('gNew').onclick=()=>goalDialog();
 $('glist').addEventListener('click',e=>{const a=e.target.closest('[data-gadd]'),ed=e.target.closest('[data-gedit]');
  if(a)goalAdd(S.goals.find(x=>x.id===a.dataset.gadd));if(ed)goalDialog(S.goals.find(x=>x.id===ed.dataset.gedit))});
+// ---------- Organization: its own books, never part of the personal totals ----------
+const ORGT={church:CHURCH,other:[
+ ['oinc','Revenue','Money coming in.','in',['Membership dues','Donations and gifts','Grants','Events and fundraising','Sales and services','Other income']],
+ ['ostaff','People','Pay and allowances.','out',['Salaries','Allowances','Social security and payroll tax','Contractors']],
+ ['obld','Premises and utilities','','out',['Rent','Electricity','Water','Internet and phone','Repairs and maintenance']],
+ ['oact','Programmes and events','','out',['Events','Transport','Materials and supplies','Welfare and donations']],
+ ['oadm','Administration','','out',['Stationery and printing','Bank and mobile money charges','Insurance and licences','Professional fees','Equipment']]]};
+let ogM=null;
+const ogSec=k=>S.org.secs.find(s=>s.k===k),ogLine=id=>S.org.lines.find(l=>l.id===id);
+const ogSum=(f,m)=>S.org.tx.reduce((a,x)=>{const l=ogLine(x.l),s=l&&ogSec(l.s);return s&&s.f===f&&(!m||x.d.slice(0,7)===m)?a+x.g:a},0);
+const ogShift=(m,n)=>{const[y,o]=m.split('-').map(Number);return ym(new Date(y,o-1+n,1))};
+function renderOrg(){const el=$('orgv');if(!el)return;const o=S.org;
+ if(!o){el.innerHTML=`<div class="ih"><div><h1>Organization</h1><p class="mut">Revenue and spending for a church, club, school or charity. It stays on its own: nothing here touches your personal budget, cash position or other tabs.</p></div></div>
+  <div class="gl"><div class="gc" style="--c:var(--c7)"><h3>Church</h3><div class="gmeta">Tithes, offerings, dues, gifts and donations, plus bills, staff, almsgiving, ministries and projects.</div><div class="btns"><button class="btn pri" data-og="start" data-v="church">Start with church</button></div></div>
+  <div class="gc" style="--c:var(--c4)"><h3>Other organization</h3><div class="gmeta">Dues, donations, grants and events, plus people, premises, programmes and administration.</div><div class="btns"><button class="btn pri" data-og="start" data-v="other">Start with this</button></div></div></div>
+  <p class="note" style="margin-top:18px">Don’t need it? Leave it empty.</p>`;return}
+ ogM=ogM||ym(new Date());const m=ogM,ri=ogSum('in',m),ro=ogSum('out',m),bal=(+o.open||0)+ogSum('in')-ogSum('out'),net=ri-ro;
+ const by={};for(const x of o.tx)if(x.d.slice(0,7)===m)by[x.l]=(by[x.l]||0)+x.g;
+ const secH=s=>{const ls=o.lines.filter(l=>l.s===s.k&&(!l.off||by[l.id])),t=ls.reduce((a,l)=>a+(by[l.id]||0),0);if(s.off&&!t)return'';
+  return `<div class="ogsec" style="--c:var(--c${s.c})"><div class="ogsh"><h3>${esc(s.t)}</h3><span>${gh(t)}</span></div>
+  ${ls.map(l=>{const a=by[l.id]||0,b=+l.b||0,d=b-a,bad=b&&(s.f==='out'?d<-.004:false);return `<div class="ogl"><button data-og="add" data-v="${esc(l.id)}" aria-label="Add an entry for ${esc(l.n)}"><span>${esc(l.n)}</span><b class="${a?'':'z'}">${gh(a)}</b>${b?`<small class="${bad?'bad':''}">Budget ${gh(b)} · ${s.f==='out'?(d<-.004?gh(-d)+' over':gh(d)+' left'):(d>.004?gh(d)+' to go':'reached')}</small>`:''}</button><button class="lnk" data-og="line" data-v="${esc(l.id)}">Edit</button></div>`}).join('')}
+  <div class="btns" style="margin-top:8px"><button class="lnk" data-og="newline" data-v="${esc(s.k)}">+ Add a line</button><button class="lnk" data-og="sec" data-v="${esc(s.k)}">Edit section</button></div></div>`};
+ const tx=o.tx.filter(x=>x.d.slice(0,7)===m).sort((a,b)=>b.d.localeCompare(a.d));
+ el.innerHTML=`<div class="ih"><div><h1>${esc(o.name||'Organization')}</h1><p class="mut">Organization revenue and spending, separate from your own budget.</p></div><button class="btn" data-og="set">Name and opening balance</button></div>
+ <div class="ognav"><button class="btn" data-og="mon" data-v="-1" aria-label="Previous month">‹</button><b>${esc(mLabel(m))}</b><button class="btn" data-og="mon" data-v="1" aria-label="Next month">›</button></div>
+ <div class="ikp"><div><h3>Balance, all entries</h3><div class="kv" id="ogBal">${gh(bal)}</div><div class="ks">${o.open?'Includes '+gh(+o.open)+' opening balance':'Money in minus money out'}</div></div>
+ <div><h3>Revenue this month</h3><div class="kv" id="ogIn">${gh(ri)}</div></div><div><h3>Spending this month</h3><div class="kv" id="ogOut">${gh(ro)}</div></div></div>
+ <p id="ogNet" class="${net<0?'loss':'gain'}" style="margin:-8px 0 14px">${net<0?'Deficit':'Surplus'} this month: ${gh(Math.abs(net))}</p>
+ <div class="btns"><button class="btn pri" data-og="in">+ Money in</button><button class="btn pri" data-og="out">+ Money out</button></div>
+ <h2 class="ogh">Revenue</h2>${o.secs.filter(s=>s.f==='in').map(secH).join('')}<h2 class="ogh">Spending</h2>${o.secs.filter(s=>s.f==='out').map(secH).join('')}
+ <div class="btns" style="margin-top:22px"><button class="btn" data-og="newsec">+ Add section</button></div>
+ <h2 class="ogh">Entries in ${esc(mLabel(m))}</h2>${tx.length?tx.map(x=>{const l=ogLine(x.l),s=l&&ogSec(l.s),i=s&&s.f==='in';return `<button class="irow" data-og="tx" data-v="${esc(x.id)}"><span class="ino">${esc(l?l.n:'?')}</span><span class="icl">${esc(x.n||'')}</span><span class="idt">${esc(dLabel(x.d))}${x.c!=='GHS'?' · '+gh(x.g):''}</span><span class="iam">${fm(x.a,x.c)}</span><span class="chip ${i?'paid':''}">${i?'In':'Out'}</span></button>`}).join(''):'<p class="iempty">No entries this month. Tap a line above, or Money in or Money out.</p>'}
+ <div class="btns ebtns"><button class="btn" data-og="csvm">Export this month</button><button class="btn" data-og="csvy">Export ${m.slice(0,4)}</button><button class="btn dz" data-og="wipe">Clear this tab</button></div>`}
+function ogEntry(f,lid,x){const o=S.org,secs=o.secs.filter(s=>s.f===f),ed=!!x,now=today(),d0=ogM===now.slice(0,7)?now:ogM+'-01';
+ if(!o.lines.some(l=>secs.some(s=>s.k===l.s)&&!l.off)&&!ed){toast('Add a line first');return}
+ x=x||{d:d0,l:lid||'',a:null,c:'GHS',g:0,n:''};
+ const rate=()=>ed&&$('oc').value===x.c?x.g/x.a:rOf($('oc').value);
+ dialog(`<h2>${ed?'Edit entry':f==='in'?'Money in':'Money out'}</h2>
+ <label class="fl">${f==='in'?'Received for':'Spent on'}<select id="ol">${secs.map(s=>{const ls=o.lines.filter(l=>l.s===s.k&&(!l.off||l.id===x.l));return ls.length?`<optgroup label="${esc(s.t)}">${ls.map(l=>`<option value="${esc(l.id)}"${l.id===x.l?' selected':''}>${esc(l.n)}</option>`).join('')}</optgroup>`:''}).join('')}</select></label>
+ <label class="fl">Amount<input id="oa" inputmode="decimal" value="${esc(v(x.a))}" placeholder="0.00"></label>
+ <label class="fl">Currency<select id="oc">${curOpts(x.c)}</select></label><p class="note" id="oh" style="margin:-4px 0 10px"></p>
+ <label class="fl">Date<input id="od" type="date" value="${esc(x.d)}"></label>
+ <label class="fl">Note (optional)<input id="on" value="${esc(x.n||'')}" placeholder="For example: receipt number, or who paid"></label>
+ <div class="btns">${ed?'<button class="btn dz" id="odel">Delete</button>':''}<button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>${ed?'Save':'Add'}</button></div>`,()=>{
+  const a=num($('oa').value);if(!(a>0)){toast('Enter an amount above zero');return}
+  const n={d:$('od').value||now,l:$('ol').value,a:+a.toFixed(2),c:$('oc').value,g:+(a*rate()).toFixed(2),n:$('on').value.trim()};
+  if(ed)Object.assign(x,n);else o.tx.push({id:uid(),...n});ogM=n.d.slice(0,7);renderOrg();save();toast(ed?'Entry saved':`Added to ${ogLine(n.l).n}`)},ed?'Save':'Add');
+ const hint=()=>{const a=num($('oa').value);$('oh').textContent=$('oc').value!=='GHS'&&a>0?`Counts as ${gh(a*rate())}.`:''};$('oa').oninput=hint;$('oc').onchange=hint;hint();
+ if(ed)$('odel').onclick=()=>{snap();o.tx=o.tx.filter(y=>y!==x);close();renderOrg();save();toast('Entry deleted',true)};
+ else setTimeout(()=>{const i=$('oa');i&&i.focus()},50)}
+function ogLineDlg(k,l){const o=S.org,ed=!!l;
+ dialog(`<h2>${ed?'Edit line':'Add a line'}</h2><label class="fl">Name<input id="ln" value="${ed?esc(l.n):''}"></label>
+ <label class="fl">Monthly budget in GH¢ (optional)<input id="lb" inputmode="decimal" value="${ed?esc(v(l.b)):''}"></label>
+ <div class="btns">${ed?'<button class="btn dz" id="ldel">Remove</button>':''}<button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>${ed?'Save':'Add'}</button></div>`,()=>{
+  const n=$('ln').value.trim()||'New line',b=num($('lb').value);if(ed){l.n=n;l.b=b}else o.lines.push({id:uid(),s:k,n,b});renderOrg();save();toast(ed?'Line saved':`Added ${n}`)},ed?'Save':'Add');
+ if(ed)$('ldel').onclick=()=>{snap();const used=o.tx.some(x=>x.l===l.id);if(used)l.off=1;else o.lines=o.lines.filter(y=>y!==l);close();renderOrg();save();toast(used?`${l.n} removed. Its past entries stay.`:`Removed ${l.n}`,true)};
+ else setTimeout(()=>{const i=$('ln');i&&i.focus()},50)}
+function ogSecDlg(s){const o=S.org,ed=!!s;
+ dialog(`<h2>${ed?'Edit section':'Add a section'}</h2><label class="fl">Name<input id="gsn" value="${ed?esc(s.t):''}"></label>
+ ${ed?'':`<label class="opt"><input type="radio" name="gsf" value="in"> Revenue (money in)</label><label class="opt"><input type="radio" name="gsf" value="out" checked> Spending (money out)</label>`}
+ <div class="btns">${ed?'<button class="btn dz" id="gsd">Remove</button>':''}<button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>${ed?'Save':'Add'}</button></div>`,()=>{
+  const t=$('gsn').value.trim()||'New section';if(ed)s.t=t;else o.secs.push({k:uid(),t,f:document.querySelector('input[name=gsf]:checked').value,c:o.secs.length%8});renderOrg();save();toast(ed?'Section saved':`Added ${t}`)},ed?'Save':'Add');
+ if(ed)$('gsd').onclick=()=>{snap();const ids=o.lines.filter(l=>l.s===s.k).map(l=>l.id),used=o.tx.some(x=>ids.includes(x.l));
+  if(used){s.off=1;o.lines.forEach(l=>{if(l.s===s.k)l.off=1})}else{o.lines=o.lines.filter(l=>l.s!==s.k);o.secs=o.secs.filter(y=>y!==s)}close();renderOrg();save();toast(used?`${s.t} removed. Its past entries stay.`:`Removed ${s.t}`,true)}}
+function ogCsv(p){const o=S.org,q=x=>{x=x==null?'':String(x);return /[",\r\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x},t=o.tx.filter(x=>x.d.startsWith(p)).sort((a,b)=>a.d.localeCompare(b.d));
+ let i=0,u=0,open=+o.open||0;for(const x of o.tx)if(x.d<p)open+=(ogSec(ogLine(x.l).s).f==='in'?1:-1)*x.g;
+ const rows=t.map(x=>{const l=ogLine(x.l),s=ogSec(l.s),inn=s.f==='in';inn?i+=x.g:u+=x.g;return[x.d,inn?'revenue':'spending',s.t,l.n,x.n,x.c,x.a.toFixed(2),(x.g/x.a).toFixed(4),x.g.toFixed(2)]});
+ const T=(n,a)=>[n,'','','','','','','',a.toFixed(2)];
+ return '\ufeff'+[['date','type','section','line','note','currency','amount','rate_to_ghs','amount_ghs'],...rows,[],T('OPENING BALANCE',open),T('TOTAL REVENUE',i),T('TOTAL SPENDING',u),T('CLOSING BALANCE',open+i-u)].map(r=>r.map(q).join(',')).join('\r\n')}
+$('orgv').addEventListener('click',e=>{const b=e.target.closest('[data-og]');if(!b)return;const a=b.dataset.og,k=b.dataset.v,o=S.org;
+ if(a==='start'){const T=ORGT[k];S.org={name:k==='church'?'Church':'Organization',open:0,secs:T.map(([q,t,,f],i)=>({k:q,t,f,c:i%8})),lines:T.flatMap(([q,,,,ns])=>ns.map(n=>({id:uid(),s:q,n,b:null}))),tx:[]};ogM=null;renderOrg();save();window.scrollTo(0,0);return}
+ if(a==='mon'){ogM=ogShift(ogM,+k);renderOrg();return}
+ if(a==='in'||a==='out'){ogEntry(a);return}
+ if(a==='add'){const l=ogLine(k);ogEntry(ogSec(l.s).f,k);return}
+ if(a==='tx'){const x=o.tx.find(y=>y.id===k);ogEntry(ogSec(ogLine(x.l).s).f,null,x);return}
+ if(a==='line'){ogLineDlg(null,ogLine(k));return}
+ if(a==='newline'){ogLineDlg(k);return}
+ if(a==='sec'){ogSecDlg(ogSec(k));return}
+ if(a==='newsec'){ogSecDlg();return}
+ if(a==='set'){dialog(`<h2>Name and opening balance</h2><label class="fl">Name<input id="gnm" value="${esc(o.name)}"></label><label class="fl">Money it had before the first entry, in GH¢<input id="gop" inputmode="decimal" value="${esc(v(o.open||null))}" placeholder="0.00"></label><div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Save</button></div>`,()=>{o.name=$('gnm').value.trim()||'Organization';o.open=num($('gop').value)||0;renderOrg();save()},'Save');return}
+ if(a==='csvm'||a==='csvy'){const p=a==='csvm'?ogM:ogM.slice(0,4);saveFile(`organization-${p}.csv`,ogCsv(p),'text/csv');return}
+ if(a==='wipe')dialog(`<h2>Clear the Organization tab?</h2><p>This removes its ${o.tx.length} entr${o.tx.length===1?'y':'ies'}, sections and balance. Your own budget is not touched. You can undo straight after.</p><div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Clear</button></div>`,()=>{snap();S.org=null;renderOrg();save();toast('Organization cleared',true)},'Clear')});
 // ---------- Quick add ----------
 let lastQ=null;
 $('fab').onclick=()=>{if(!S.cats.length){toast('Add a section first');return}const def=S.cats.find(c=>c.k===lastQ)||S.cats.find(c=>c.flow==='out')||S.cats[0];
@@ -1070,7 +1153,7 @@ OE.addEventListener('click',e=>{const b=e.target.closest('[data-oact]');if(!b)re
 trendRO=new ResizeObserver(()=>drawTrend());trendRO.observe($('trend'));
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>setTab(t.dataset.tab));
 function setTab(k){document.body.dataset.tab=k;if(k==='invest'&&typeof refreshQuotes==='function')setTimeout(()=>refreshQuotes(),300);if((k==='owe'||k==='iowe')&&typeof setOM==='function')setOM(k);document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-current',String(t.dataset.tab===k)));try{localStorage.setItem('bw-tab',k)}catch(e){}window.scrollTo(0,0)}
-try{const t=localStorage.getItem('bw-tab');setTab(['inv','owe','iowe','goal','cash','invest'].includes(t)?t:'budget')}catch(e){setTab('budget')}
+try{const t=localStorage.getItem('bw-tab');setTab(['inv','owe','iowe','goal','cash','invest','org'].includes(t)?t:'budget')}catch(e){setTab('budget')}
 
 let blocked=false;
 if(TG){try{TG.ready();TG.expand()}catch(e){}
