@@ -6,6 +6,9 @@
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
   "kv_namespaces": [{ "binding": "BW", "id": "439f099f946547e18cfae55633ad8f62" }],
+  // Shared Organization books: one object per organization.
+  "durable_objects": { "bindings": [{ "name": "ORG", "class_name": "Org" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Org"] }],
   "vars": { "APP_URL": "https://rbc64.github.io/budgetwise/" },
   "triggers": { "crons": ["0 7 * * *", "*/30 * * * *"] },
   "observability": { "enabled": true }

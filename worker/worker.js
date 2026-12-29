@@ -3,8 +3,9 @@
 // - POST /test     sends a test reminder to the user now
 // - POST /receipt  stores a receipt photo by sending it to the user's Budget Wise chat; returns its file id
 // - GET  /photo    returns a stored receipt photo
+// - POST /org      shared Organization books: create, sync, invite, join, kick, leave, stop, mine
 // - cron (daily)   sends reminders for bills, money owed to the user and unpaid invoices
-// Needs: secret BOT_TOKEN, KV binding BW. Optional var APP_URL.
+// Needs: secret BOT_TOKEN, KV binding BW, Durable Object binding ORG (class Org). Optional var APP_URL.
 // Every request must carry Telegram's signed initData, checked against BOT_TOKEN.
 
 const APP = 'https://rbc64.github.io/budgetwise/';
@@ -149,6 +150,147 @@ async function checkAlerts(env) {
   }
 }
 
+// ---------- Shared Organization books ----------
+// One Durable Object per organization. Every section, line, entry and person is its own row with a revision,
+// so two people adding entries at the same moment never overwrite each other.
+const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const rnd = n => { let o = ''; while (o.length < n) for (const b of crypto.getRandomValues(new Uint8Array(n * 2))) if (b < 248 && o.length < n) o += ABC[b % 31]; return o; };
+const KINDS = ['m', 's', 'l', 'x', 'p']; // meta, section, line, entry (transaction), person
+export class Org {
+  constructor(state, env) { this.state = state; this.sql = state.storage.sql; this.env = env; }
+  q(s, ...a) { return this.sql.exec(s, ...a).toArray(); }
+  live() { return this.q("SELECT name FROM sqlite_master WHERE type='table' AND name='mem'").length > 0; }
+  rev() { return this.q('SELECT COALESCE(MAX(rev),0) r FROM ent')[0].r; }
+  members() { return this.q('SELECT uid,name,role FROM mem ORDER BY at').map(m => ({ id: m.uid, n: m.name, r: m.role })); }
+  apply(ops, by) {
+    let rev = this.rev();
+    for (const [t, id, v] of ops) {
+      rev++;
+      // A deleted row stays as an empty marker so other devices learn about the deletion.
+      this.sql.exec('INSERT INTO ent(t,id,v,rev,by) VALUES(?,?,?,?,?) ON CONFLICT(t,id) DO UPDATE SET v=excluded.v,rev=excluded.rev,by=excluded.by', t, id, v == null ? null : JSON.stringify(v), rev, by);
+    }
+  }
+  changes(since, role) {
+    let rows = this.q('SELECT t,id,v,by FROM ent WHERE rev>? ORDER BY seq', since);
+    if (role === 'view') {
+      // View-only people never receive who gave: no people, and no names, notes or photos on money coming in.
+      const inn = new Set(this.q("SELECT v FROM ent WHERE t='s' AND v IS NOT NULL").map(r => JSON.parse(r.v)).filter(x => x.f === 'in').map(x => x.k));
+      const out = new Set(this.q("SELECT v FROM ent WHERE t='l' AND v IS NOT NULL").map(r => JSON.parse(r.v)).filter(x => !inn.has(x.s)).map(x => x.id));
+      rows = rows.filter(r => r.t !== 'p').map(r => { if (r.t !== 'x' || !r.v) return r; const v = JSON.parse(r.v); delete v.m; if (!out.has(v.l)) { delete v.rc; v.n = ''; } return { ...r, v: JSON.stringify(v) }; });
+    }
+    return rows.map(r => [r.t, r.id, r.v == null ? null : JSON.parse(r.v), r.by]);
+  }
+  async fetch(req) {
+    const b = await req.json(), u = b.u, bad = (e, s = 400) => json({ error: e }, s);
+    if (b.a === 'create') {
+      if (this.live()) return bad('taken', 409);
+      this.sql.exec('CREATE TABLE ent(seq INTEGER PRIMARY KEY AUTOINCREMENT,t TEXT,id TEXT,v TEXT,rev INTEGER,by TEXT,UNIQUE(t,id))');
+      this.sql.exec('CREATE INDEX er ON ent(rev)');
+      this.sql.exec('CREATE TABLE inv(code TEXT PRIMARY KEY,role TEXT,exp INTEGER)');
+      this.sql.exec('CREATE TABLE mem(uid TEXT PRIMARY KEY,name TEXT,role TEXT,at INTEGER)');
+      this.sql.exec('INSERT INTO mem VALUES(?,?,?,?)', u.id, u.name, 'owner', Date.now());
+      return json({ ok: true });
+    }
+    if (!this.live()) return json({ error: 'These shared books are no longer available.', gone: true }, 404);
+    if (b.a === 'join') {
+      this.sql.exec('DELETE FROM inv WHERE exp<?', Date.now());
+      const i = this.q('SELECT role FROM inv WHERE code=?', b.code)[0];
+      if (!i) return bad('That code is not right, or it has already been used.');
+      const me = this.q('SELECT role FROM mem WHERE uid=?', u.id)[0];
+      if (me && me.role === 'owner') return bad('You already own these books.');
+      if (!me && this.members().length >= 30) return bad('These books already have 30 people.');
+      this.sql.exec('DELETE FROM inv WHERE code=?', b.code);
+      this.sql.exec('INSERT INTO mem VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET role=excluded.role,name=excluded.name', u.id, u.name, i.role, Date.now());
+      const nm = this.q("SELECT v FROM ent WHERE t='m'")[0], own = this.q("SELECT uid FROM mem WHERE role='owner'")[0];
+      return json({ ok: true, role: i.role, name: nm && nm.v ? JSON.parse(nm.v).name : 'Organization', owner: own.uid });
+    }
+    const me = this.q('SELECT role FROM mem WHERE uid=?', u.id)[0];
+    if (!me) return json({ error: 'You no longer have access to these books.', gone: true }, 403);
+    const role = me.role;
+    if (b.a === 'sync') {
+      if (b.role && b.role !== role) return json({ reset: true, role });
+      const ops = Array.isArray(b.ops) ? b.ops : [];
+      if (ops.length) {
+        if (role === 'view') return bad('You can only view these books.', 403);
+        if (ops.length > 400) return bad('Too many changes at once');
+        for (const o of ops) if (!Array.isArray(o) || !KINDS.includes(o[0]) || typeof o[1] !== 'string' || !o[1] || o[1].length > 40 || (o[2] != null && (typeof o[2] !== 'object' || JSON.stringify(o[2]).length > 6000))) return bad('A change could not be read');
+        if (this.q('SELECT COUNT(*) n FROM ent')[0].n + ops.length > 40000) return bad('These books are full');
+        this.state.storage.transactionSync(() => this.apply(ops, u.name));
+      }
+      const rev = this.rev(), since = Math.max(0, Number(b.since) || 0);
+      return json({ rev, role, ch: this.changes(since, role), mem: this.members() });
+    }
+    if (b.a === 'leave') {
+      if (role === 'owner') return bad('The owner can stop sharing instead.');
+      this.sql.exec('DELETE FROM mem WHERE uid=?', u.id);
+      return json({ ok: true });
+    }
+    if (role !== 'owner') return bad('Only the owner can do that.', 403);
+    if (b.a === 'invite') {
+      this.sql.exec('DELETE FROM inv WHERE exp<?', Date.now());
+      if (this.q('SELECT COUNT(*) n FROM inv')[0].n >= 20) return bad('There are already 20 unused codes. They expire after 7 days.');
+      const code = rnd(8);
+      this.sql.exec('INSERT INTO inv VALUES(?,?,?)', code, b.role === 'edit' ? 'edit' : 'view', Date.now() + 7 * 864e5);
+      return json({ code });
+    }
+    if (b.a === 'kick') {
+      if (String(b.uid) === u.id) return bad('You own these books.');
+      this.sql.exec('DELETE FROM mem WHERE uid=?', String(b.uid));
+      return json({ ok: true, mem: this.members() });
+    }
+    if (b.a === 'stop') {
+      const ids = this.members().map(m => m.id);
+      await this.state.storage.deleteAll();
+      return json({ ok: true, ids });
+    }
+    return bad('not found', 404);
+  }
+}
+
+// Which shared books each person belongs to, so a lost link can be restored.
+async function mine(env, uid, fn) {
+  const k = 'om:' + uid, L = JSON.parse((await env.BW.get(k)) || '[]');
+  if (!fn) return L;
+  const N = fn(L);
+  if (N.length) await env.BW.put(k, JSON.stringify(N)); else await env.BW.delete(k);
+}
+async function orgRoute(req, env) {
+  const b = await req.json(), t = await verify(b.init, env.BOT_TOKEN);
+  if (!t) return json({ error: 'not signed in' }, 401);
+  if (!env.ORG) return json({ error: 'Sharing is not set up yet' }, 503);
+  const u = { id: String(t.id), name: [t.first_name, t.last_name].filter(Boolean).join(' ').slice(0, 60) || 'Someone' };
+  const call = async (id, o) => { const r = await env.ORG.get(env.ORG.idFromName(id)).fetch('https://org/', { method: 'POST', body: JSON.stringify({ ...o, u }) }); return { s: r.status, j: await r.json() }; };
+  if (b.a === 'mine') return json({ list: await mine(env, u.id) });
+  if (b.a === 'create') {
+    for (let i = 0; i < 4; i++) {
+      const id = rnd(8), r = await call(id, { a: 'create' });
+      if (r.s === 409) continue;
+      if (r.s === 200) await mine(env, u.id, L => [...L, { id, n: String(b.name || 'Organization').slice(0, 80) }].slice(-20));
+      return json(r.s === 200 ? { id, role: 'owner' } : r.j, r.s);
+    }
+    return json({ error: 'Try again' }, 500);
+  }
+  let id = String(b.id || ''), code;
+  if (b.a === 'join') { const c = String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length !== 16) return json({ error: 'The code has 16 letters and numbers.' }, 400); id = c.slice(0, 8); code = c.slice(8); }
+  if (!/^[A-Z0-9]{8}$/.test(id)) return json({ error: 'not found' }, 404);
+  if (!['sync', 'join', 'invite', 'kick', 'leave', 'stop'].includes(b.a)) return json({ error: 'not found' }, 404);
+  const r = await call(id, { a: b.a, code, role: b.role, uid: b.uid, ops: b.ops, since: b.since });
+  if (r.s === 404 && b.a === 'join') return json({ error: 'That code is not right, or sharing was stopped.' }, 400);
+  if (r.s === 200) {
+    const drop = L => L.filter(x => x.id !== id);
+    if (b.a === 'join') {
+      await mine(env, u.id, L => [...drop(L), { id, n: r.j.name }].slice(-20));
+      await tg(env, 'sendMessage', { chat_id: r.j.owner, text: `${u.name} joined ${r.j.name} in Budget Wise. They can ${r.j.role === 'edit' ? 'add and edit entries' : 'view only'}.` }).catch(() => {});
+      return json({ id, role: r.j.role, name: r.j.name });
+    }
+    if (b.a === 'invite') return json({ code: (id + r.j.code).match(/.{4}/g).join('-') });
+    if (b.a === 'leave') await mine(env, u.id, drop);
+    if (b.a === 'kick') await mine(env, String(b.uid), drop);
+    if (b.a === 'stop') { for (const m of r.j.ids) await mine(env, m, drop); return json({ ok: true }); }
+  }
+  return json(r.j, r.s);
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
@@ -204,6 +346,8 @@ export default {
         const img = await fetch(`https://api.telegram.org/file/bot${env.BOT_TOKEN}/${f.result.file_path}`);
         return new Response(img.body, { headers: { 'Content-Type': img.headers.get('Content-Type') || 'image/jpeg', 'Cache-Control': 'private, max-age=86400', ...CORS } });
       }
+
+      if (req.method === 'POST' && url.pathname === '/org') return await orgRoute(req, env);
 
       if (req.method === 'POST' && url.pathname === '/receipt') {
         const form = await req.formData();
