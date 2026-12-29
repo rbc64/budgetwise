@@ -372,6 +372,16 @@ const STARTER=[
  {k:'daily',t:'Everyday spending',d:'Food, transport, airtime.',cur:'GHS',flow:'out'},
  {k:'debt',t:'Debts paid off',d:'Repayments you make. Add the balance owed to see what is left.',cur:'GHS',flow:'out',owed:1},
  {k:'recv',t:'Money paid back to me',d:'Loans people repay you. Counts as money in, not spending.',cur:'GHS',flow:'in',owed:1}];
+// Church setup: sections with the usual entries already named, all at zero until someone fills them in.
+const CHURCH=[
+ ['chinc','Tithes, offerings and dues','General giving. Counts as money in.','in',['Tithes','Sunday offering','Midweek offering','Thanksgiving and special offerings','Member dues','Gifts','Donations','Hall rental and sales']],
+ ['chfund','Money for a set purpose','Giving meant for one use only, kept apart from general giving.','in',['Building fund','Missions fund','Welfare fund','Harvest and fundraising']],
+ ['chstaff','Pastors and staff','Pay and allowances.','out',['Pastor’s allowance','Staff salaries','Social security and payroll tax','Guest ministers']],
+ ['chbld','Building and utilities','Keeping the place open.','out',['Rent','Electricity','Water','Internet and phone','Generator fuel','Cleaning and security','Repairs and maintenance']],
+ ['chsvc','Services and ministries','Sunday services and each department.','out',['Communion','Music and instruments','Sound and media','Decoration','Children’s ministry','Youth ministry','Transport']],
+ ['chout','Outreach and welfare','Helping members and reaching others.','out',['Almsgiving','Evangelism','Missions support','Welfare and hospital visits','Funeral and wedding donations']],
+ ['chadm','Administration','Running costs.','out',['Head office dues','Stationery and printing','Bank and mobile money charges','Insurance and licences']],
+ ['chprj','Projects and equipment','Larger one-off spending.','out',['Building project','Equipment and furniture']]];
 const CATS=LEGACY,legacy=()=>LEGACY.map(c=>({...c})),starter=()=>STARTER.map(c=>({...c}));
 const catOf=k=>(S.cats||CATS).find(c=>c.k===k);
 const colOf=c=>{const i=(S.cats||[]).indexOf(c);return Number.isInteger(c.col)?c.col:(i<0?0:i)%8};
@@ -453,13 +463,14 @@ function refreshRow(row,i){const c=catOf(i.cat),m=row.querySelector('.meta'),vr=
  if(c.flow==='out'){vr.textContent=Math.abs(d)<.005?'On budget':gh(Math.abs(d))+(d>0?' under':' over');vr.className='var '+(d<-.004?'over':'under')}
  else{vr.textContent=Math.abs(d)<.005?'In full':gh(Math.abs(d))+(d>0?' short':' extra');vr.className='var '+(d>.004?'over':'under')}}
 
-function renderLedger(){S.cats.forEach((c,i)=>{if(!Number.isInteger(c.col))c.col=i%8});$('hint').textContent=S.items.length?'':'Add your own items to each section. Use Rename or Remove section to make the sections fit your life; everything saves as you type.';
+function renderLedger(){S.cats.forEach((c,i)=>{if(!Number.isInteger(c.col))c.col=i%8});$('hint').textContent=S.items.length?'':'Add your own items to each section. Use Edit or Remove section to make the sections fit your life; everything saves as you type. Tracking a church? Tap Church setup below the sections.';
  $('ledger').innerHTML=S.cats.map(c=>{const its=S.items.filter(i=>i.cat===c.k),k=esc(c.k);
  return `<section class="cat${c.owed?' owe':''}" data-cat="${k}" style="--c:var(--c${colOf(c)})"><div class="ch"><div><h2>${esc(c.t)}</h2><p>${esc(c.d||(c.flow==='in'?'Money in, not spending.':''))}</p></div>
  <div class="chr"><div class="sub" data-sub="${k}"></div><div class="cact"><button class="lnk" data-ren="${k}">Edit</button><button class="lnk dz" data-cdel="${k}">Remove section</button></div></div></div>
  ${its.length?its.map(i=>rowHTML(i,c)).join(''):`<p class="empty">Nothing here yet.</p>`}
  <button class="btn addrow" data-add="${k}">+ Add ${c.flow==='in'?'entry':c.k==='debt'?'debt payment':'item'}</button></section>`}).join('')
- +`<div class="newsec"><button class="btn pri" data-newsec="1">+ Add section</button><span class="mut">For a new kind of cost, such as transport or school fees.</span></div>`;
+ +`<div class="newsec"><button class="btn pri" data-newsec="1">+ Add section</button><span class="mut">For a new kind of cost, such as transport or school fees.</span></div>`
+ +`<div class="newsec"><button class="btn" data-church="1">Church setup</button><span class="mut">Ready-made sections for tithes, offerings, dues, gifts and church expenses.</span></div>`;
  document.querySelectorAll('.row').forEach(r=>refreshRow(r,find(r.dataset.id)))}
 
 function summary(){const t=totals(),dv=t.ob-t.oa;
@@ -468,7 +479,7 @@ function summary(){const t=totals(),dv=t.ob-t.oa;
  $('kVar').textContent=gh(dv);$('kVarS').textContent=(dv>=0?'Under budget':'Over budget')+(t.ob?` · ${Math.abs(dv/t.ob*100).toFixed(1)}%`:'');
  $('kVarC').classList.toggle('bad',dv<-.004);
  $('kIn').textContent=gh(t.ia);$('kInS').textContent=`of ${gh(t.ib)} expected`;
- const inc=(S.income||0)*rOf(S.incCur);$('kLeft').textContent=inc?gh(inc+t.ia-t.oa):'—';$('kLeftS').textContent=inc?`Income + received − spent`:'Add your income above';
+ const inc=(S.income||0)*rOf(S.incCur);const chu=S.kind==='church';$('kLeft').textContent=inc||chu?gh(inc+t.ia-t.oa):'—';$('kLeftS').textContent=inc?`Income + received − spent`:chu?'Received − spent this month':'Add your income above';
  $('kLeft').className='kv'+(inc&&inc+t.ia-t.oa<0?' over':'');
 const max=Math.max(1,...S.cats.map(c=>Math.max(t.cat[c.k].b,t.cat[c.k].a)));
  $('bars').innerHTML=S.cats.map(c=>{const x=t.cat[c.k],o=c.flow==='out'&&x.a>x.b+.004;
@@ -496,6 +507,7 @@ L.addEventListener('change',e=>{const el=e.target;if(el.dataset.f!=='used')retur
  i.used=el.checked;i.actual=el.checked?i.budget:null;row.querySelector('[data-f=actual]').value=v(i.actual);refreshRow(row,i);summary();save()});
 L.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.newsec){secDialog();return}
+ if(b.dataset.church){churchDialog();return}
  if(b.dataset.ren){secDialog(catOf(b.dataset.ren));return}
  if(b.dataset.cdel){const c=catOf(b.dataset.cdel),n=S.items.filter(i=>i.cat===c.k).length;
   dialog(`<h2>Remove ${esc(c.t)}?</h2><p>${n?`Its ${n} item${n>1?'s':''} will be removed too. `:''}Past months keep their totals. You can undo straight after.</p><div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Remove section</button></div>`,
@@ -542,6 +554,15 @@ M.addEventListener('click',e=>{if(e.target===M||e.target.dataset.x!=null)close()
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 function dialog(html,ok,label){$('dlg').innerHTML=html;M.classList.add('open');const b=$('dlg').querySelector('[data-ok]');if(b)b.onclick=()=>{ok&&ok();close()};($('dlg').querySelector('[data-ok],[data-x]')).focus();
  if(TG){try{TG.BackButton.onClick(close);TG.BackButton.show();if(ok){mbH=()=>{ok();close()};TG.MainButton.setText(label||'Confirm');TG.MainButton.onClick(mbH);TG.MainButton.show()}}catch(e){}}}
+function churchDialog(){const has=S.items.length>0;
+ dialog(`<h2>Use the church setup?</h2><p>Adds money coming in (tithes, offerings, dues, gifts, donations) and money going out (staff, building, services, alms and outreach, administration, projects), with the usual entries named and every amount at zero. Change or remove anything you don’t need.</p>
+ <label class="opt"><input type="radio" name="chm" value="new"${has?'':' checked'}> Replace the sections here now${has?` (removes ${S.items.length} item${S.items.length>1?'s':''})`:''}</label>
+ <label class="opt"><input type="radio" name="chm" value="add"${has?' checked':''}> Keep them and add the church ones below</label>
+ <p>Past months, invoices and the other tabs stay. You can undo straight after.</p>
+ <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Use church setup</button></div>`,()=>{
+  const rep=document.querySelector('input[name=chm]:checked').value==='new';snap();if(rep){S.items=[];S.cats=[]}
+  for(const[k,t,d,flow,names]of CHURCH){if(S.cats.some(c=>c.k===k))continue;S.cats.push({k,t,d,cur:'GHS',flow,col:S.cats.length%8});for(const n of names)S.items.push(mk(n,k,'GHS',0,true))}
+  S.kind='church';renderAll();save();toast('Church setup ready',true)},'Use church setup')}
 function secDialog(c){const ed=!!c;
  dialog(`<h2>${ed?'Edit section':'Add a section'}</h2>
  <label class="fl">Name<input id="sn" value="${ed?esc(c.t):''}" placeholder="For example: Transport"></label>
@@ -569,7 +590,7 @@ $('bNew').onclick=()=>dialog(`<h2>Start ${esc(mLabel(nextM(S.month)))}?</h2><p>A
  S.month=nextM(S.month);renderAll();save();toast(`${mLabel(S.month)} started`,true)},'Start new month');
 
 $('bDef').onclick=()=>dialog(`<h2>Reset to starter sections?</h2><p>This clears every section and item and puts back the empty starter sections. Past months and invoices stay. You can undo straight after.</p>
- <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Reset</button></div>`,()=>{snap();S.items=[];S.cats=starter();renderAll();save();toast('Starter sections back',true)},'Reset');
+ <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Reset</button></div>`,()=>{snap();S.items=[];S.cats=starter();delete S.kind;renderAll();save();toast('Starter sections back',true)},'Reset');
 
 function csv(){const q=x=>{x=x==null?'':String(x);return /[",\r\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x};
  const h=['month','item_id','name','category','flow','currency','budget_native','actual_native','budget_ghs','actual_ghs','variance_ghs','used','paused','balance_owed','rate_ghs_per_usd'];
@@ -712,7 +733,7 @@ $('lForgot').onclick=async()=>{if(!INIT()){toast('Open Budget Wise in Telegram t
    if(r.ok){S.lock=null;save();hideLock();$('lock').style.zIndex='';renderPin();newPin()}else{$('lock').style.zIndex='';toast(j.error||'That code is not right')}}catch(e){$('lock').style.zIndex='';toast('Could not check the code')}},'Reset PIN');
  const back=()=>{if(!unlocked)$('lock').style.zIndex=''};M.addEventListener('click',back,{once:true})};
 // ---------- App updates: check for a newer published version, reload without closing Telegram ----------
-const APPV='2026-12-29.16';
+const APPV='2026-12-29.17';
 async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
 function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);
