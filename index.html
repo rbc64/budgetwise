@@ -53,7 +53,7 @@ body[data-tab=iowe] .po .ikp>div:first-child{background:var(--c2)}body:not([data
     <label>Month<input type="month" id="month"></label>
     <label>GH¢ per $1<input id="rate" inputmode="decimal"></label>
     <label>Card FX fee %<input id="fee" inputmode="decimal" placeholder="0"></label>
-    <label>Other income (GH¢)<input id="income" inputmode="decimal" placeholder="Optional"></label>
+    <label>Other income<span class="inc"><select id="incCur" class="cur" aria-label="Income currency"></select><input id="income" inputmode="decimal" placeholder="Optional"></span></label>
     <p class="rline" id="rline"></p>
   </div>
 </header>
@@ -122,7 +122,7 @@ body[data-tab=iowe] .po .ikp>div:first-child{background:var(--c2)}body:not([data
 .in:focus-within{border-color:var(--teal)}
 .in i{font-style:normal;color:var(--mut);padding-left:10px;font-size:14px;white-space:nowrap}
 .in input{border:0;background:none;height:100%;width:100%;text-align:right;padding:0 10px;font-size:16px;outline:0}
-.cur{height:30px;margin-left:6px;padding:0 8px;border-radius:6px;border:1px solid var(--rule);background:var(--panel);font-size:13px;font-weight:600;white-space:nowrap}select.cur{-webkit-appearance:none;appearance:none;width:46px;flex:none;padding:0;text-align:center;text-align-last:center;color:inherit;font-family:inherit;cursor:pointer}
+.cur{height:30px;margin-left:6px;padding:0 8px;border-radius:6px;border:1px solid var(--rule);background:var(--panel);font-size:13px;font-weight:600;white-space:nowrap}.inc{display:flex;gap:6px;align-items:stretch;min-width:0}.inc input{flex:1;min-width:0;width:100%}.inc select.cur{height:auto;margin:0}select.cur{-webkit-appearance:none;appearance:none;width:46px;flex:none;padding:0;text-align:center;text-align-last:center;color:inherit;font-family:inherit;cursor:pointer}
 .var{text-align:right;font-weight:600;font-size:14px;white-space:nowrap;align-self:center;padding-top:18px}
 .del{width:40px;height:44px;border:0;background:none;color:var(--mut);font-size:24px;border-radius:8px}.del:hover{color:var(--over);background:var(--panel)}
 .done .name{color:var(--teal)}
@@ -404,15 +404,15 @@ const num=s=>{s=String(s??'').replace(/[^0-9.\-]/g,'');if(!s||s==='-'||s==='.')r
 const f2=n=>Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const gh=n=>(n<0?'−':'')+'GH¢ '+f2(n), usd=n=>(n<0?'−':'')+'$'+f2(n);
 const v=n=>n==null?'':String(n);
-const toG=(a,cur)=>a==null?0:cur==='USD'?a*S.rate*(1+(S.fee||0)/100):cur==='NGN'||cur==='CAD'?a*rOf(cur):a;
-const ngn=n=>(n<0?'−':'')+'₦'+f2(n), cad=n=>(n<0?'−':'')+'C$'+f2(n);
+const toG=(a,cur)=>a==null?0:cur==='USD'?a*S.rate*(1+(S.fee||0)/100):cur&&cur!=='GHS'?a*rOf(cur):a;
+const ngn=n=>(n<0?'−':'')+'₦'+f2(n), cad=n=>(n<0?'−':'')+'C$'+f2(n), gbp=n=>(n<0?'−':'')+'£'+f2(n);
 // Cedis for one unit of a currency, before any card fee.
-const rOf=c=>c==='USD'?(S.rate||1):c==='NGN'?(S.ngnRate||0.0082):c==='CAD'?(S.cadRate||(S.rate||12)*.72):1;
-const CURS=[['GHS','GH¢ cedis','GH¢'],['USD','US dollars','$'],['NGN','₦ naira','₦'],['CAD','Canadian dollars','C$']];
+const rOf=c=>c==='USD'?(S.rate||1):c==='NGN'?(S.ngnRate||0.0082):c==='CAD'?(S.cadRate||(S.rate||12)*.72):c==='GBP'?(S.gbpRate||(S.rate||12)*1.33):1;
+const CURS=[['GHS','GH¢ cedis','GH¢'],['USD','US dollars','$'],['NGN','₦ naira','₦'],['CAD','Canadian dollars','C$'],['GBP','British pounds','£']];
 const curOpts=(c,short)=>CURS.map(([k,t,y])=>`<option value="${k}"${(c||'GHS')===k?' selected':''}>${short?y:t}</option>`).join('');
 const symOf=c=>(CURS.find(x=>x[0]===c)||CURS[0])[2];
-// Naira and Canadian dollar payments join the budget as cedis at the rate on the day they are recorded.
-const inB=(a,c)=>c==='NGN'||c==='CAD'?{cur:'GHS',amt:+toG(a,c).toFixed(2),tag:` (${fm(a,c)})`}:{cur:c,amt:+(+a).toFixed(2),tag:''};
+// Payments in naira, Canadian dollars or pounds join the budget as cedis at the rate on the day they are recorded.
+const inB=(a,c)=>c==='NGN'||c==='CAD'||c==='GBP'?{cur:'GHS',amt:+toG(a,c).toFixed(2),tag:` (${fm(a,c)})`}:{cur:c,amt:+(+a).toFixed(2),tag:''};
 const find=id=>S.items.find(i=>i.id===id);
 const mLabel=m=>{const[y,mo]=m.split('-').map(Number);return y&&mo?new Date(y,mo-1,1).toLocaleString('en-US',{month:'long',year:'numeric'}):m};
 
@@ -468,7 +468,7 @@ function summary(){const t=totals(),dv=t.ob-t.oa;
  $('kVar').textContent=gh(dv);$('kVarS').textContent=(dv>=0?'Under budget':'Over budget')+(t.ob?` · ${Math.abs(dv/t.ob*100).toFixed(1)}%`:'');
  $('kVarC').classList.toggle('bad',dv<-.004);
  $('kIn').textContent=gh(t.ia);$('kInS').textContent=`of ${gh(t.ib)} expected`;
- const inc=S.income||0;$('kLeft').textContent=inc?gh(inc+t.ia-t.oa):'—';$('kLeftS').textContent=inc?`Income + received − spent`:'Add your income above';
+ const inc=(S.income||0)*rOf(S.incCur);$('kLeft').textContent=inc?gh(inc+t.ia-t.oa):'—';$('kLeftS').textContent=inc?`Income + received − spent`:'Add your income above';
  $('kLeft').className='kv'+(inc&&inc+t.ia-t.oa<0?' over':'');
 const max=Math.max(1,...S.cats.map(c=>Math.max(t.cat[c.k].b,t.cat[c.k].a)));
  $('bars').innerHTML=S.cats.map(c=>{const x=t.cat[c.k],o=c.flow==='out'&&x.a>x.b+.004;
@@ -481,7 +481,7 @@ function renderHist(){const h=S.history||[];
   return `<tr><td>${esc(mLabel(r.month))}</td><td>${gh(r.bud)}</td><td>${gh(r.act)}</td><td class="${d<0?'over':'under'}">${gh(d)}</td><td>${gh(r.recv)}</td><td>${esc(Number(r.rate).toFixed(2))}</td><td><button class="del" data-hdel="${ix}" aria-label="Remove month">×</button></td></tr>`}).join('')}</tbody></table>`
   :'<p>Months you close appear here with their totals.</p>'}
 
-function renderAll(){$('month').value=S.month;$('rate').value=S.rate;$('fee').value=S.fee||'';$('income').value=S.income||'';renderLedger();summary();renderHist();renderInv();renderOwed();renderGoals();renderCash();renderInvest();if(typeof renderRem==='function')renderRem();if(typeof renderPin==='function'){renderPin();if(hasPin()&&!unlocked)showLock()}}
+function renderAll(){$('month').value=S.month;$('rate').value=S.rate;$('fee').value=S.fee||'';$('income').value=S.income||'';$('incCur').innerHTML=curOpts(S.incCur,1);renderLedger();summary();renderHist();renderInv();renderOwed();renderGoals();renderCash();renderInvest();if(typeof renderRem==='function')renderRem();if(typeof renderPin==='function'){renderPin();if(hasPin()&&!unlocked)showLock()}}
 const refreshAll=()=>{document.querySelectorAll('.row').forEach(r=>refreshRow(r,find(r.dataset.id)));summary()};
 
 const L=$('ledger');
@@ -519,7 +519,7 @@ const SRC=[['https://open.er-api.com/v6/latest/USD',d=>d.rates&&d.rates.GHS,'Exc
 let liveFail=false,fetching=null,lastJ=null;
 function fetchRate(){return fetching||(fetching=(async()=>{for(const[u,pick,name]of SRC){try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),7000);
  const r=await fetch(u,{cache:'no-store',signal:ctl.signal});clearTimeout(tm);if(!r.ok)continue;const jj=await r.json();lastJ=jj;const v=Number(pick(jj));
- if(v>1&&v<1000){const j2=lastJ;const n=Number(ngnOf(j2));const c=Number(j2.rates?j2.rates.CAD:j2.usd&&j2.usd.cad);return{rate:+v.toFixed(4),src:name,at:Date.now(),ngn:n>100?v/n:null,cad:c>.5&&c<5?v/c:null}}}catch(e){}}return null})().finally(()=>{fetching=null}))}
+ if(v>1&&v<1000){const j2=lastJ;const n=Number(ngnOf(j2));const c=Number(j2.rates?j2.rates.CAD:j2.usd&&j2.usd.cad),g=Number(j2.rates?j2.rates.GBP:j2.usd&&j2.usd.gbp);return{rate:+v.toFixed(4),src:name,at:Date.now(),ngn:n>100?v/n:null,cad:c>.5&&c<5?v/c:null,gbp:g>.2&&g<3?v/g:null}}}catch(e){}}return null})().finally(()=>{fetching=null}))}
 function rateLine(){const L=S.live,el=$('rline');el.textContent='';const t=document.createElement('span');
  const when=L?new Date(L.at).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
  if(S.rateMode==='manual'){t.textContent='Your own rate.'+(L?` Live rate is GH¢ ${L.rate.toFixed(2)} (${L.src}, ${when}).`:'');el.append(t);
@@ -528,10 +528,11 @@ function rateLine(){const L=S.live,el=$('rline');el.textContent='';const t=docum
   const b=document.createElement('button');b.textContent='Refresh';b.onclick=()=>applyLive(true);el.append(b)}
  if(liveFail&&S.rateMode==='manual'){const w=document.createElement('span');w.textContent='(live rate unavailable right now)';el.append(w)}}
 function applyLive(manualTap){rateLine();fetchRate().then(l=>{liveFail=!l;
- if(l){S.live=l;if(l.ngn)S.ngnRate=+l.ngn.toFixed(6);if(l.cad)S.cadRate=+l.cad.toFixed(4);if(S.rateMode!=='manual'){S.rate=+l.rate.toFixed(2);$('rate').value=S.rate}refreshAll();save()}
+ if(l){S.live=l;if(l.ngn)S.ngnRate=+l.ngn.toFixed(6);if(l.cad)S.cadRate=+l.cad.toFixed(4);if(l.gbp)S.gbpRate=+l.gbp.toFixed(4);if(S.rateMode!=='manual'){S.rate=+l.rate.toFixed(2);$('rate').value=S.rate}refreshAll();save()}
  else if(manualTap)toast('Could not reach the rate service. Check your connection.');
  rateLine()})}
 $('fee').oninput=e=>{S.fee=num(e.target.value)||0;refreshAll();save()};
+$('incCur').onchange=e=>{const q=rOf(S.incCur)/rOf(e.target.value);S.incCur=e.target.value;if(S.income){S.income=+(S.income*q).toFixed(2);$('income').value=S.income}summary();save()};
 $('income').oninput=e=>{S.income=num(e.target.value)||0;summary();save()};
 $('hist').onclick=e=>{const b=e.target.closest('[data-hdel]');if(!b)return;snap();S.history.splice(+b.dataset.hdel,1);renderHist();save();toast('Month removed from history',true)};
 
@@ -547,14 +548,13 @@ function secDialog(c){const ed=!!c;
  <label class="fl">Note under the name (optional)<input id="sd" value="${ed?esc(c.d||''):''}"></label>
  ${ed?'':`<label class="opt"><input type="radio" name="sf" value="out" checked> Money out (spending)</label>
  <label class="opt"><input type="radio" name="sf" value="in"> Money in (repayments, refunds)</label>
- <label class="opt"><input type="radio" name="sc" value="GHS" checked> Items in GH¢</label>
- <label class="opt"><input type="radio" name="sc" value="USD"> Items in US dollars</label>`}
+ <label class="fl">Items usually in<select id="sc">${curOpts('GHS')}</select></label>`}
  <label class="opt"><input type="checkbox" id="so"${ed&&c.owed?' checked':''}> Track a balance owed for each item</label>
  <p style="margin:8px 0 0">Colour</p><div class="sw">${[0,1,2,3,4,5,6,7].map(n=>`<label><input type="radio" name="scol" value="${n}"${(ed?colOf(c):S.cats.length%8)===n?' checked':''} aria-label="Colour ${n+1}"><span style="--c:var(--c${n})"></span></label>`).join('')}</div>
  <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>${ed?'Save':'Add section'}</button></div>`,()=>{
   const t=$('sn').value.trim()||'New section',d=$('sd').value.trim(),o=$('so').checked?1:0;
   const col=+document.querySelector('input[name=scol]:checked').value;
-  if(ed){c.t=t;c.d=d;c.owed=o;c.col=col}else{const q=n=>document.querySelector(`input[name=${n}]:checked`).value;S.cats.push({k:'c'+uid(),t,d,cur:q('sc'),flow:q('sf'),owed:o,col})}
+  if(ed){c.t=t;c.d=d;c.owed=o;c.col=col}else{const q=n=>document.querySelector(`input[name=${n}]:checked`).value;S.cats.push({k:'c'+uid(),t,d,cur:$('sc').value,flow:q('sf'),owed:o,col})}
   renderLedger();summary();save();toast(ed?'Section updated':`Added ${t}`)},ed?'Save':'Add section');
  setTimeout(()=>{const n=$('sn');n&&n.focus()},50)}
 const nextM=m=>{const[y,mo]=m.split('-').map(Number);return ym(new Date(y,mo,1))};
@@ -597,7 +597,7 @@ let curInv=null;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const addDays=(s,n)=>{const[y,m,d]=s.split('-').map(Number),t=new Date(y,m-1,d+n);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 const dLabel=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
-const fm=(n,c)=>c==='USD'?usd(n):c==='NGN'?ngn(n):c==='CAD'?cad(n):(c&&c!=='GHS'?(n<0?'−':'')+c+' '+f2(n):gh(n));
+const fm=(n,c)=>c==='USD'?usd(n):c==='NGN'?ngn(n):c==='CAD'?cad(n):c==='GBP'?gbp(n):(c&&c!=='GHS'?(n<0?'−':'')+c+' '+f2(n):gh(n));
 function invTot(x){const sub=x.lines.reduce((a,l)=>a+(+l.q||0)*(+l.p||0),0),disc=+x.disc||0,del=+x.del||0,base=sub-disc+del,tax=base*(+x.tax||0)/100;return{sub,disc,del,tax,total:base+tax}}
 function stat(x){if(x.status==='paid')return['Paid','paid'];if(x.status!=='sent')return['Draft','draft'];return x.due&&x.due<today()?['Overdue','late']:['Sent','sent']}
 const getInv=()=>S.inv.list.find(x=>x.id===curInv);
@@ -712,7 +712,7 @@ $('lForgot').onclick=async()=>{if(!INIT()){toast('Open Budget Wise in Telegram t
    if(r.ok){S.lock=null;save();hideLock();$('lock').style.zIndex='';renderPin();newPin()}else{$('lock').style.zIndex='';toast(j.error||'That code is not right')}}catch(e){$('lock').style.zIndex='';toast('Could not check the code')}},'Reset PIN');
  const back=()=>{if(!unlocked)$('lock').style.zIndex=''};M.addEventListener('click',back,{once:true})};
 // ---------- App updates: check for a newer published version, reload without closing Telegram ----------
-const APPV='2026-12-22.15';
+const APPV='2026-12-29.16';
 async function latestV(){try{const t=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV='([^']+)'/);return m?m[1]:null}catch(e){return null}}
 function reloadApp(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
  const go=()=>location.replace(location.pathname+'?v='+Date.now()+location.hash);clearTimeout(tSave);
@@ -794,7 +794,7 @@ $('accs').addEventListener('click',e=>{const b=e.target.closest('[data-adel]');i
 $('cpInvChk').onchange=e=>{S.cpInv=e.target.checked;renderCash();save()};
 // ---------- Investments ----------
 const VT=['Stocks','Treasury bill','Fixed deposit','Money market fund','Savings plan','Mutual fund','Crypto','Bond','Business stake','Other'];
-const KNOWN=['GHS','USD','NGN','CAD'];
+const KNOWN=['GHS','USD','NGN','CAD','GBP'];
 const dBetween=(a,b)=>{const n=Math.round((new Date(b+'T00:00')-new Date(a+'T00:00'))/864e5);return isFinite(n)?n:0};
 // Interest-bearing (T-bills, fixed deposits): simple interest a year on the amount paid, from the start date, stopping at maturity.
 const accrues=x=>!x.sym&&+x.rate>0&&+x.amt>0&&x.start&&x.value==null;
@@ -901,7 +901,7 @@ function alertDialog(sym,name,cur){const a=(S.alerts=S.alerts||{})[sym]||{};
  dialog(`<h2>Price alert for ${esc(name)}</h2><p>BudgetWiseBot messages you in Telegram when the price crosses a level. Prices are checked every 30 minutes.</p>
  <label class="fl">Tell me when it goes above<input id="aUp" inputmode="decimal" value="${esc(v(a.above))}" placeholder="Leave empty for none"></label>
  <label class="fl">Tell me when it falls below<input id="aDn" inputmode="decimal" value="${esc(v(a.below))}" placeholder="Leave empty for none"></label>
- <p class="note">Prices in ${esc(cur==='NGN'?'naira':cur==='USD'?'US dollars':cur==='CAD'?'Canadian dollars':cur||'')}.</p>
+ <p class="note">Prices in ${esc(cur==='NGN'?'naira':cur==='USD'?'US dollars':cur==='CAD'?'Canadian dollars':cur==='GBP'?'British pounds':cur||'')}.</p>
  <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Save alert</button></div>`,()=>{const up=num($('aUp').value),dn=num($('aDn').value);
   if(up==null&&dn==null)delete S.alerts[sym];else S.alerts[sym]={name,above:up,below:dn};renderInvest();save();syncRem(true);toast(up==null&&dn==null?'Alert removed':'Alert saved')},'Save alert')}
 // ---------- Trend ----------
@@ -940,14 +940,15 @@ function goalDialog(x){const ed=!!x;x=x||{name:'',target:null,cur:'GHS',deadline
   if(ed)Object.assign(x,o);else S.goals.push({id:uid(),...o,adds:[]});renderGoals();save();toast(ed?'Goal updated':'Goal created')},ed?'Save':'Create goal');
  if(ed)$('gdel').onclick=()=>{snap();S.goals=S.goals.filter(y=>y!==x);close();renderGoals();save();toast(`Deleted ${x.name}`,true)};
  if(!ed)setTimeout(()=>{const n=$('gn');n&&n.focus()},50)}
-function goalAdd(x){const outs=S.cats.filter(c=>c.flow==='out');
- dialog(`<h2>Add to ${esc(x.name)}</h2><label class="fl">Amount<input id="ga" inputmode="decimal"></label><label class="fl">Date<input id="gdt" type="date" value="${today()}"></label>
+function goalAdd(x){let gv;const outs=S.cats.filter(c=>c.flow==='out');
+ dialog(`<h2>Add to ${esc(x.name)}</h2><label class="fl">Amount<input id="ga" inputmode="decimal"></label><label class="fl">Currency<select id="gac">${curOpts(x.cur)}</select></label><p class="note" id="gaH" style="margin:-4px 0 10px"></p><label class="fl">Date<input id="gdt" type="date" value="${today()}"></label>
  <p style="margin:0 0 4px">Use a minus amount to take money out.</p>
  ${outs.length?`<label class="opt"><input type="checkbox" id="gb"> Also count it as money out in this month’s budget</label><label class="fl">Section<select id="gsec">${outs.map(c=>`<option value="${esc(c.k)}">${esc(c.t)}</option>`).join('')}</select></label>`:''}
  <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Add</button></div>`,()=>{
-  const a=num($('ga').value);if(!a){toast('Enter an amount');return}(x.adds=x.adds||[]).push({amt:+a.toFixed(2),date:$('gdt').value||today()});
-  if(outs.length&&$('gb').checked&&a>0){const y=inB(a,x.cur);S.items.push({...mk(`Savings · ${x.name}${y.tag}`,$('gsec').value,y.cur,y.amt,true),actual:y.amt,used:true});renderLedger();summary()}
+  const z=gv(),a=z&&z.a;if(!a){toast('Enter an amount');return}(x.adds=x.adds||[]).push({amt:z.own,date:$('gdt').value||today()});
+  if(outs.length&&$('gb').checked&&a>0){const y=inB(a,z.cur);S.items.push({...mk(`Savings · ${x.name}${y.tag}`,$('gsec').value,y.cur,y.amt,true),actual:y.amt,used:true});renderLedger();summary()}
   renderGoals();save();try{TG&&TG.HapticFeedback.notificationOccurred('success')}catch(e){}toast(gSaved(x)>=(+x.target||Infinity)?`${x.name}: goal reached!`:`Added to ${x.name}`)},'Add');
+ gv=payCur('ga','gac','gaH',x.cur||'GHS',null);
  setTimeout(()=>{const i=$('ga');i&&i.focus()},50)}
 $('gNew').onclick=()=>goalDialog();
 $('glist').addEventListener('click',e=>{const a=e.target.closest('[data-gadd]'),ed=e.target.closest('[data-gedit]');
@@ -999,7 +1000,7 @@ function renderOList(){const mo=today().slice(0,7),L=OL(),t=sumList(L);let mon=0
  $('olist').innerHTML=(open.length?open.map(row).join(''):`<p class="iempty">${T('empty')}</p>`)
   +(done.length?`<h2 style="font-size:20px;margin:28px 0 6px">Settled</h2>${done.map(row).join('')}`:'')}
 function renderOEd(){const x=getOw(),[lb,k]=oStat(x),F=(key,label,extra='')=>`<label class="f">${label}<input data-ok2="${key}" value="${esc(v(x[key]))}"${extra}></label>`;
- const pays=(x.pays||[]).map((p,i)=>`<div class="ln oln" data-pi="${i}"><span>${esc(dLabel(p.date))}</span><span class="la">${fm(+p.amt||0,x.cur)}</span><button class="del" data-oact="rmpay" aria-label="Remove payment">×</button></div>`).join('');
+ const pays=(x.pays||[]).map((p,i)=>`<div class="ln oln" data-pi="${i}"><span>${esc(dLabel(p.date))}</span><span class="la">${fm(+p.amt||0,x.cur)}${p.ac?`<small class="mut" style="display:block">paid ${fm(p.as,p.ac)}</small>`:''}</span><button class="del" data-oact="rmpay" aria-label="Remove payment">×</button></div>`).join('');
  $('oed').innerHTML=`<div class="edtop"><button class="lnk" data-oact="back">${T('back')}</button><span class="chip ${k}">${lb}</span></div>
  <div class="egrid">${F('who',T('who'))}${F('contact','Phone (optional)',' inputmode="tel"')}<label class="f wide">What it’s for<input data-ok2="what" value="${esc(x.what||'')}" placeholder="${esc(T('ph'))}"></label></div>
  <div class="egrid">${F('amount','Amount',' inputmode="decimal"')}
@@ -1013,17 +1014,24 @@ function renderOEd(){const x=getOw(),[lb,k]=oStat(x),F=(key,label,extra='')=>`<l
  refreshOTot()}
 function refreshOTot(){const x=getOw();if(!x)return;$('otot').innerHTML=`<div><span>Amount</span><span>${fm(+x.amount||0,x.cur)}</span></div><div><span>Paid back</span><span>${fm(paidOf(x),x.cur)}</span></div><div class="gt"><span>${x.off?'Written off':T('left')}</span><span>${fm(balOf(x),x.cur)}</span></div>${x.cur&&x.cur!=='GHS'?`<div><span>In cedis, about</span><span>${gh(toG(balOf(x),x.cur))}</span></div>`:''}`;
  $('oed').querySelector('.chip').textContent=oStat(x)[0];$('oed').querySelector('.chip').className='chip '+oStat(x)[1]}
-function payDialog(x,full){const inMode=OM==='owe',secs=S.cats.filter(c=>c.flow===(inMode?'in':'out')),bal=+balOf(x).toFixed(2),pick=inMode?'recv':'debt';
+// Lets an amount be typed in any currency and turns it into the entry's own one. `whole` is the prefilled balance, if any.
+function payCur(id,sel,hint,own,whole){const i=$(id),c=$(sel),h=$(hint);let last=own;const full=()=>whole==null?null:+(whole*rOf(own)/rOf(c.value)).toFixed(2);
+ const val=()=>{const a=num(i.value);if(a==null)return null;return{a,cur:c.value,own:c.value===own?+a.toFixed(2):a===full()?whole:+(a*rOf(c.value)/rOf(own)).toFixed(2)}};
+ const show=()=>{const z=val();h.textContent=z&&c.value!==own?`Counts as ${fm(z.own,own)} at today’s rate.`:''};
+ c.onchange=()=>{const a=num(i.value);if(a!=null){const z=whole!=null&&a===+(whole*rOf(own)/rOf(last)).toFixed(2)?full():+(a*rOf(last)/rOf(c.value)).toFixed(2);i.value=z}last=c.value;show()};i.addEventListener('input',show);show();return val}
+function payDialog(x,full){let pv;const inMode=OM==='owe',secs=S.cats.filter(c=>c.flow===(inMode?'in':'out')),bal=+balOf(x).toFixed(2),pick=inMode?'recv':'debt';
  dialog(`<h2>${full?'Mark fully paid':'Record a payment'}</h2><p>${inMode?`${esc(x.who||'They')} still owe${x.who?'s':''}`:`You still owe ${esc(x.who||'them')}`} ${fm(bal,x.cur)}.</p>
  <label class="fl">Amount paid<input id="pAmt" inputmode="decimal" value="${bal}"${full?' readonly':''}></label>
+ <label class="fl">Paid in<select id="pCur">${curOpts(x.cur)}</select></label><p class="note" id="pHint" style="margin:-4px 0 10px"></p>
  <label class="fl">Date<input id="pDt" type="date" value="${today()}"></label>
  ${secs.length?`<label class="opt"><input type="checkbox" id="pAdd" checked> Add it to this month’s budget as money ${inMode?'in':'out'}</label><label class="fl">Section<select id="pSec">${secs.map(c=>`<option value="${esc(c.k)}"${c.k===pick?' selected':''}>${esc(c.t)}</option>`).join('')}</select></label>`:''}
  <div class="btns"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Save payment</button></div>`,()=>{
-  const a=num($('pAmt').value);if(!(a>0)){toast('Enter the amount paid');return}const d=$('pDt').value||today();
-  (x.pays=x.pays||[]).push({amt:+a.toFixed(2),date:d});
-  const y=inB(a,x.cur);
+  const z=pv();if(!z||!(z.own>0)){toast('Enter the amount paid');return}const d=$('pDt').value||today();
+  (x.pays=x.pays||[]).push({amt:z.own,date:d,...(z.cur===x.cur?{}:{as:+z.a.toFixed(2),ac:z.cur})});
+  const y=inB(z.a,z.cur);
   if(secs.length&&$('pAdd').checked)S.items.push({...mk(`${inMode?'':'To '}${x.who||(inMode?'Repayment':'Debt')}${x.what?' · '+x.what:''}${y.tag}`,$('pSec').value,y.cur,y.amt,true),actual:y.amt,used:true});
   renderLedger();summary();renderOwed();save();toast(balOf(x)<.005?`${x.who||'Debt'} fully paid`:`Payment saved. ${fm(balOf(x),x.cur)} ${inMode?'still owed':'left to pay'}`)},'Save payment');
+ pv=payCur('pAmt','pCur','pHint',x.cur||'GHS',bal);
  if(!full)setTimeout(()=>{const i=$('pAmt');i&&i.select()},50)}
 $('kOwC').onclick=()=>setTab('owe');$('kIoC').onclick=()=>setTab('iowe');
 $('oNew').onclick=()=>{const d=today(),x={id:uid(),who:'',contact:'',what:'',amount:null,cur:'GHS',date:d,due:'',notes:'',pays:[],off:false};OL().push(x);curOw=x.id;renderOwed();save();window.scrollTo(0,0);

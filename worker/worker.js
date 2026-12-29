@@ -32,7 +32,7 @@ const tg = (env, method, body) => fetch(`https://api.telegram.org/bot${env.BOT_T
   body instanceof FormData ? { method: 'POST', body } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   .then(r => r.json());
 
-const money = (n, c) => (Number(n) < 0 ? '−' : '') + (c === 'USD' ? '$' : c === 'NGN' ? '₦' : c === 'CAD' ? 'C$' : 'GH¢ ') + Math.abs(Number(n || 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n, c) => (Number(n) < 0 ? '−' : '') + (c === 'USD' ? '$' : c === 'NGN' ? '₦' : c === 'CAD' ? 'C$' : c === 'GBP' ? '£' : 'GH¢ ') + Math.abs(Number(n || 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ymd = d => d.toISOString().slice(0, 10);
 const addDays = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return ymd(d); };
 const nice = s => new Date(s + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -113,6 +113,8 @@ async function quotes(syms) {
       quotes[s] = { price: m.regularMarketPrice, cur: m.currency, name: m.longName || m.shortName || ysym, change: pc ? (m.regularMarketPrice / pc - 1) * 100 : null, src: 'Yahoo Finance' };
     } catch (e) {}
   }
+  // London shares are quoted in pence; show them in pounds.
+  for (const q of Object.values(quotes)) if (q.cur === 'GBp' || q.cur === 'GBX') { q.price = +(q.price / 100).toFixed(6); q.cur = 'GBP'; }
   const out = {};
   for (const s of syms) { const k = s.startsWith('tv:') ? 'tv:' + s.slice(3).toUpperCase() : s; if (quotes[k]) out[s] = quotes[k]; }
   return out;
@@ -138,7 +140,7 @@ async function checkAlerts(env) {
         const key = `${a.sym}|${side}|${lvl}`, hit = side === 'above' ? p >= lvl : p <= lvl;
         if (hit && !fired[key]) {
           fired[key] = 1; changed = true;
-          const cur = q[a.sym].cur, fmt = n => (cur === 'NGN' ? '₦' : cur === 'USD' ? '$' : cur === 'CAD' ? 'C$' : cur === 'GHS' ? 'GH¢ ' : cur + ' ') + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+          const cur = q[a.sym].cur, fmt = n => (cur === 'NGN' ? '₦' : cur === 'USD' ? '$' : cur === 'CAD' ? 'C$' : cur === 'GBP' ? '£' : cur === 'GHS' ? 'GH¢ ' : cur + ' ') + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
           await tg(env, 'sendMessage', { chat_id: r.chat, text: `Price alert: ${a.name || a.sym} is ${fmt(p)}, ${side} your ${fmt(lvl)} level.`, reply_markup: openBtn(env) });
         } else if (!hit && fired[key]) { delete fired[key]; changed = true; }
       }
